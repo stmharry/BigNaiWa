@@ -47,7 +47,7 @@ function makeEl(id) {
 
 const els = {};
 ['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score',
- 'powers', 'magnetBtn', 'rainBtn',
+ 'powers', 'magnetBtn', 'rainBtn', 'modes', 'godBtn', 'autoRainBtn',
  'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest', 'next', 'chain',
  'soundBtn', 'resetBtn', 'restartBtn', 'revivePrompt', 'overPanel', 'reviveScore',
  'reviveLeft', 'reviveBtn', 'giveUpBtn', 'reviveBadge', 'reviveCount',
@@ -358,6 +358,70 @@ const savedCalls = gameOverCalls;
 G.gameOver();
 advance(60);
 ok(els.powers.hidden && gameOverCalls === savedCalls, '结算收起技能，不上榜');
+
+console.log('\n[J] 连续雨与无敌模式');
+G.reset();
+const s = G.state;
+const rainMass = () => s.balls.reduce((mass, b) => mass + 2 ** b.tier, 0);
+hotkey('KeyG');
+hotkey('KeyC');
+ok(els.modes.hidden && !s.godMode && !s.autoRain, '普通模式屏蔽两种开关');
+unlock();
+s.pending = 2;
+const queue = s.next;
+els.autoRainBtn.click();
+advance(136);
+eq(rainMass(), 48, '连续雨超过四波，按间隔落下六对三级角色');
+ok(s.pending === 2 && s.next === queue && !s.godMode, '连续雨独立运行，不消耗队列');
+pressN();
+hotkey('KeyG');
+advance(100);
+ok(!s.godMode && rainMass() === 48, '选角期间暂停雨和快捷键');
+els.pickerClose.click();
+hotkey('KeyC');
+advance(90);
+eq(rainMass(), 48, '关闭连续雨后不再生成');
+hotkey('KeyC');
+advance(1);
+eq(rainMass(), 56, '重新开启立即下雨');
+G.gameOver();
+ok(!s.autoRain && els.modes.hidden, '结束时停雨');
+
+unlock();
+els.powers.parentElement = els.stage;
+els.godBtn.click();
+ok(s.godMode && !s.autoRain, '无敌模式独立开启');
+for (let i = 0; i < 12; i++) {
+  s.pending = [11, 9, 8, 10][i % 4];
+  s.aimX = i % 2 ? 170 : 250;
+  G.tryDrop();
+  advance(52);
+}
+advance(120);
+ok(!s.over && !s.danger && s.cameraTop < -200, '堆高后向上扩展，越线仍能继续');
+ok(s.balls.every(b => b.y - b.rb >= s.cameraTop - 1), '缩放后整个塔都在画面内');
+const scale = 700 / (700 - s.cameraTop);
+s.pending = 0;
+els.stage._h.pointermove({ pointerType: 'mouse', clientX: 210 + scale * 80 });
+ok(Math.abs(s.aimX - 290) < 0.01, '缩放后指针和落点一致');
+hotkey('KeyC');
+advance(1);
+ok(s.balls.filter(b => b.y < 0 && b.tier === 0).length === 2, '雨从新高度投放');
+hotkey('KeyC');
+hotkey('KeyG');
+ok(!s.over && s.cameraTop < 0 && !s.godMode, '关闭无敌不会立即压缩堆叠');
+advance(250);
+ok(s.over, '关闭无敌后恢复越线判负');
+unlock();
+hotkey('KeyG');
+s.cameraTop = -800;
+advance(280);
+eq(s.cameraTop, 0, '清空后镜头回到原比例');
+hotkey('KeyC');
+G.reset();
+advance(90);
+ok(!s.godMode && !s.autoRain && !s.balls.length && !s.cameraTop && els.modes.hidden,
+   '重开清除无敌、连续雨和缩放');
 
 console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

@@ -102,6 +102,9 @@
   const finalBestEl  = document.getElementById('finalBest');
   const nextCanvas = document.getElementById('next');
   const powers = document.getElementById('powers');
+  const modes = document.getElementById('modes');
+  const godBtn = document.getElementById('godBtn');
+  const autoRainBtn = document.getElementById('autoRainBtn');
   const magnetBtn = document.getElementById('magnetBtn');
   const rainBtn = document.getElementById('rainBtn');
   const nextBtn = document.getElementById('nextBtn');
@@ -245,6 +248,9 @@
     ready: true,
     cooldown: 0,
     aimX: W / 2,
+    godMode: false,
+    autoRain: false,
+    cameraTop: 0,
     over: false,
     flash: 0,
     revives: 0,        // 本局还剩几枚复活币（重开清零）
@@ -313,7 +319,41 @@
    *  物理
    * ------------------------------------------------------- */
 
+  // 棋盘横向尺寸和地面坐标不变。镜头绕地面中心缩放，向上延伸。
+  function zoom() {
+    return H / (H - state.cameraTop);
+  }
+
+  function toolbarHeight() {
+    return powers.parentElement === stage ? 55 * view.dpr / view.scale : 0;
+  }
+
+  function spawnTop() {
+    if (!state.godMode && state.cameraTop === 0) return 0;
+    return state.cameraTop + toolbarHeight() / zoom();
+  }
+
+  function fitPile(dt) {
+    let highest = H, limit = 0;
+    for (const b of state.balls) {
+      const edge = b.y - Math.max(b.rb, b.r);
+      limit = Math.min(limit, edge);
+      // 在空中刚合成的角色不应让镜头追着每一波雨移动。
+      if (b.landed && Math.abs(b.vy) < REST_SPEED && b.contacts) highest = Math.min(highest, edge);
+    }
+    const room = Math.max(DANGER_Y + 30, dropOffset(state.pending) + FRUITS[state.pending].r + 20);
+    const usable = 1 - toolbarHeight() / H;
+    const target = Math.min(0, H - (H - highest + room) / usable);
+    const delta = target - state.cameraTop;
+    // 向上扩展快，消除后的回收慢。任何时候都不能裁掉堆顶。
+    const speed = delta < 0 ? 10 : 1.8;
+    state.cameraTop = Math.min(limit, state.cameraTop + delta * (1 - Math.exp(-speed * dt)));
+    if (target === 0 && limit === 0 && state.cameraTop > -0.5) state.cameraTop = 0;
+  }
+
   function stepPhysics(dt) {
+    // 退出无敌模式时先保留高塔，交回原来的越线计时，避免把角色硬挤回棋盘。
+    const ceiling = state.cameraTop;
     const balls = state.balls;
     const merges = [];
     const contacts = [];      // 本子步的接触列表，用于弹性冲量
@@ -349,7 +389,7 @@
           if (rgt > pushR) pushR = rgt;
           const dn = (y + rr) - (H - WALL);
           if (dn > pushFloor) pushFloor = dn;
-          const up = -(y - rr);
+          const up = ceiling - (y - rr);
           if (up > pushCeil) pushCeil = up;
         }
         if (pushL || pushR || pushFloor || pushCeil) {
@@ -444,7 +484,7 @@
         const l = WALL - (x - rr);         if (l > pushL) pushL = l;
         const rgt = (x + rr) - (W - WALL); if (rgt > pushR) pushR = rgt;
         const dn = (y + rr) - (H - WALL);  if (dn > pushFloor) pushFloor = dn;
-        const up = -(y - rr);              if (up > pushCeil) pushCeil = up;
+        const up = ceiling - (y - rr);      if (up > pushCeil) pushCeil = up;
       }
       if (pushL || pushR || pushFloor || pushCeil) {
         b.x += pushL - pushR;
@@ -541,6 +581,37 @@
   const magnet = { button: magnetBtn, duration: 3, cooldown: 5, remaining: 0 };
   const rain = { button: rainBtn, duration: 2.4, cooldown: 5, remaining: 0, wave: 0, tier: 0 };
   const lanes = [110, 310, 160, 260];
+  const RAIN_INTERVAL = 0.42;
+  let rainDelay = 0;
+  let rainLane = 0;
+
+  function paintModes() {
+    modes.hidden = !shake.unlocked || state.over;
+    godBtn.setAttribute('aria-pressed', String(state.godMode));
+    autoRainBtn.setAttribute('aria-pressed', String(state.autoRain));
+  }
+
+  function toggleMode(mode) {
+    if (!shake.unlocked || state.over || picker.open) return;
+    if (mode === 'godMode') {
+      state.godMode = !state.godMode;
+      state.danger = false;
+      for (const b of state.balls) b.overTime = 0;
+    } else {
+      if (!comboActive()) shake.combo = 0;
+      state.autoRain = !state.autoRain;
+      rainDelay = rainLane = 0;
+    }
+    paintModes();
+    const enabled = state[mode];
+    const label = mode === 'godMode' ? '无敌模式' : '连续雨';
+    state.floats = state.floats.filter(f => f.mode !== mode);
+    state.floats.push({ x: W / 2, y: mode === 'godMode' ? 156 : 190, hud: true, mode,
+      text: label + (enabled ? '已开启' : '已关闭'), life: 0.85 });
+    Sound.tone(enabled ? 440 : 660, enabled ? 880 : 330, 0.18, 0.08, 'triangle');
+    haptic(18);
+  }
+
   const fieldLines = [];
 
   function active(power) {
@@ -548,7 +619,7 @@
   }
 
   function comboActive() {
-    return shake.remaining > 0 || active(magnet) || active(rain);
+    return state.autoRain || shake.remaining > 0 || active(magnet) || active(rain);
   }
 
   function paintPower(power) {
@@ -569,17 +640,16 @@
       rain.tier = Math.min(state.pending, 2);
     }
     const pulling = power === magnet;
-    state.floats.push({ x: W / 2, y: pulling ? 156 : 190,
+    state.floats.push({ x: W / 2, y: pulling ? 156 : 190, hud: true,
       text: pulling ? '超级磁铁！' : '幸运雨！', life: 0.85 });
     Sound.tone(pulling ? 165 : 523, pulling ? 660 : 1047, 0.32, 0.09, 'triangle');
     haptic(pulling ? [20, 40, 20] : 30);
   }
 
-  function rainPair(wave) {
-    const tier = rain.tier;
+  function rainPair(wave, tier) {
     const r = FRUITS[tier].r * shapeOf(tier).rb;
     const offset = r + 17;
-    const y = r + 6;
+    const y = spawnTop() + r + 6;
     // 顶部被占时改道；整排都堵住时跳过这一波，不在其他角色体内生成。
     for (let i = 0; i < lanes.length; i++) {
       const x = lanes[(wave + i) % lanes.length];
@@ -623,8 +693,17 @@
       power.remaining = Math.max(0, power.remaining - dt);
       paintPower(power);
     }
-    if (active(rain) && rain.wave < lanes.length && rain.cooldown - rain.remaining >= rain.wave * 0.42) {
-      rainPair(rain.wave++);
+    if (active(rain) && rain.wave < lanes.length && rain.cooldown - rain.remaining >= rain.wave * RAIN_INTERVAL) {
+      rainPair(rain.wave++, rain.tier);
+    }
+    // 连续雨独立运行，不延长幸运雨的越线保护，也不消耗投放队列。
+    if (state.autoRain) {
+      rainDelay -= dt;
+      if (rainDelay <= 0) {
+        rainPair(rainLane, Math.min(state.pending, 2));
+        rainLane = (rainLane + 1) % lanes.length;
+        rainDelay += RAIN_INTERVAL;
+      }
     }
     fieldLines.length = 0;
     if (active(magnet)) attractMatches(dt, true);
@@ -649,6 +728,7 @@
 
   function paintShake() {
     const charging = shake.remaining > 0;
+    paintModes();
     powers.hidden = pickNext.hidden = nextBtn.disabled = !shake.unlocked || state.over;
     scoreLabel.textContent = !shake.unlocked ? '分数' : charging ? '蓄力中' : '摇一摇 ∞';
     scoreBtn.classList[shake.unlocked ? 'add' : 'remove']('unlocked');
@@ -698,7 +778,7 @@
         Sound.tone(pitch, pitch * 1.25, 0.28, 0.1, 'triangle');
         burst(mx, my, tier, 24, 360);
         state.floats = state.floats.filter(f => !f.combo);
-        state.floats.push({ x: W / 2, y: 215, text: shake.combo + ' 连击！', life: 0.65, big: true, combo: true });
+        state.floats.push({ x: W / 2, y: 215, hud: true, text: shake.combo + ' 连击！', life: 0.65, big: !state.autoRain, combo: true });
       }
 
       if (tier >= MAX_TIER) {
@@ -798,7 +878,7 @@
     }
     if (!got) return;
     paintRevives(true);
-    state.floats.push({ x: W / 2, y: 210, text: '+1 复活币', life: 1.4, big: true });
+    state.floats.push({ x: W / 2, y: 210, hud: true, text: '+1 复活币', life: 1.4, big: true });
     Sound.merge(6);
   }
 
@@ -838,8 +918,12 @@
   }
 
   // 自选的大号水果也要完整出现在场内。预览和投放使用同一高度。
-  function dropY(tier) {
+  function dropOffset(tier) {
     return Math.max(DROP_Y, FRUITS[tier].r * Math.max(1, shapeOf(tier).rb) + 4);
+  }
+
+  function dropY(tier) {
+    return spawnTop() + dropOffset(tier);
   }
 
   function tryDrop() {
@@ -911,6 +995,8 @@
   }
 
   function gameOver() {
+    if (state.godMode) return;
+    state.autoRain = false;
     state.over = true;
     paintShake();
     finalScoreEl.textContent = state.score;
@@ -967,6 +1053,8 @@
     state.flash = 0;
     state.danger = false;
     state.aimX = W / 2;
+    state.godMode = state.autoRain = false;
+    state.cameraTop = 0;
     state.revives = 0;        // 复活币只在本局有效，重开清零
     state.reviveGiven = 0;
     state.freeze = 0;
@@ -1133,19 +1221,31 @@
     ctx.fillStyle = top;
     ctx.fillRect(0, 0, W, 190);
 
+    // 背景固定在屏幕上，内壁、角色和瞄准线跟随镜头。
+    const z = zoom();
+    if (z < 1) {
+      ctx.fillStyle = 'rgba(133, 86, 48, .08)';
+      const gutter = (W - W * z) / 2;
+      ctx.fillRect(0, 0, gutter, H);
+      ctx.fillRect(W - gutter, 0, gutter, H);
+      ctx.translate(gutter, H * (1 - z));
+      ctx.scale(z, z);
+    }
+
     /* 内壁阴影 */
     ctx.save();
     ctx.strokeStyle = 'rgba(196,150,100,.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(WALL, 0);
+    ctx.moveTo(WALL, state.cameraTop);
     ctx.lineTo(WALL, H - WALL);
     ctx.lineTo(W - WALL, H - WALL);
-    ctx.lineTo(W - WALL, 0);
+    ctx.lineTo(W - WALL, state.cameraTop);
     ctx.stroke();
     ctx.restore();
 
     /* 警戒线 */
+    if (state.godMode) return;
     const danger = state.danger;
     ctx.save();
     ctx.setLineDash([9, 9]);
@@ -1254,6 +1354,10 @@
       f.y -= (big ? 24 : 46) * dt;
       f.life -= dt * (big ? 0.55 : 1.05);
       if (f.life <= 0) { state.floats.splice(i, 1); continue; }
+      if (f.hud) {
+        ctx.save();
+        ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0);
+      }
       ctx.globalAlpha = Math.min(1, f.life * 1.4);
       ctx.font = big
         ? '900 40px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif'
@@ -1263,11 +1367,9 @@
       ctx.strokeText(f.text, f.x, f.y);
       ctx.fillStyle = big ? '#e8342f' : '#f4623a';
       ctx.fillText(f.text, f.x, f.y);
+      if (f.hud) ctx.restore();
     }
     ctx.globalAlpha = 1;
-
-    /* 顶棚下一颗预览 */
-    if (pickNext.hidden) drawTopPreview();
   }
 
   function drawTopPreview() {
@@ -1369,13 +1471,14 @@
     }
 
     if (shake.remaining > 0) updateShake(dt);
-    if (magnet.remaining > 0 || rain.remaining > 0) updatePowers(dt);
+    if (state.autoRain || magnet.remaining > 0 || rain.remaining > 0) updatePowers(dt);
 
     /* 物理：子步细分，保证小水果不被穿透 */
     const sub = dt / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) stepPhysics(sub);
 
-    if (!active(magnet) && !active(rain) && shake.remaining <= RECHARGE - SHAKE_TIME - SETTLE_TIME) {
+    if (state.godMode || state.cameraTop < 0) fitPile(dt);
+    if (!state.godMode && !active(magnet) && !active(rain) && shake.remaining <= RECHARGE - SHAKE_TIME - SETTLE_TIME) {
       checkGameOver(dt);
     }
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.2);
@@ -1385,12 +1488,15 @@
     ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
+    ctx.save();
     drawBoard();
     drawField();
     drawBalls();
     drawAim();
     /* 定格期间把特效的 dt 也压成 0，让它跟世界一起停住 */
     drawEffects(state.freeze > 0 ? 0 : dt);
+    ctx.restore();
+    if (pickNext.hidden) drawTopPreview();
 
     if (state.flash > 0) {
       ctx.save();
@@ -1407,7 +1513,8 @@
 
   function pointerToX(clientX) {
     const rect = canvas.getBoundingClientRect();
-    return (clientX - rect.left) * (W / rect.width);
+    const x = (clientX - rect.left) * (W / rect.width);
+    return W / 2 + (x - W / 2) / zoom();
   }
 
   /* 触屏是「拖动瞄准、松手投放」——手指不会挡住落点，也方便微调；
@@ -1505,6 +1612,12 @@
   for (const power of [magnet, rain]) {
     power.button.addEventListener('click', () => startPower(power));
   }
+  for (const [button, mode] of [[godBtn, 'godMode'], [autoRainBtn, 'autoRain']]) {
+    button.addEventListener('click', e => {
+      if (e.detail) button.blur();
+      toggleMode(mode);
+    });
+  }
   nextBtn.addEventListener('click', openPicker);
   pickNext.addEventListener('click', openPicker);
   document.getElementById('pickRandom').addEventListener('click', () => choosePiece(null));
@@ -1534,14 +1647,19 @@
 
   window.addEventListener('keydown', (e) => {
     if (picker.open || isTyping(e)) return;
-    if ([scoreBtn, nextBtn, pickNext, magnetBtn, rainBtn].includes(e.target) &&
-        (e.code === 'Enter' || e.code === 'Space')) return;
+    if ([scoreBtn, nextBtn, pickNext, magnetBtn, rainBtn, godBtn, autoRainBtn].includes(e.target) &&
+        (e.code === 'Enter' || e.code === 'Space')) {
+      if (e.repeat) e.preventDefault();
+      return;
+    }
     if (shake.unlocked && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
         !document.querySelector('.modal.show')) {
       if (e.code === 'KeyN') openPicker();
       if (e.code === 'KeyS') startShake();
       if (e.code === 'KeyM') startPower(magnet);
       if (e.code === 'KeyJ') startPower(rain);
+      if (e.code === 'KeyG') toggleMode('godMode');
+      if (e.code === 'KeyC') toggleMode('autoRain');
     }
 
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {

@@ -44,7 +44,7 @@ function makeEl(id) {
 }
 const els = {};
 ['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score',
- 'powers', 'magnetBtn', 'rainBtn',
+ 'powers', 'magnetBtn', 'rainBtn', 'modes', 'godBtn', 'autoRainBtn',
  'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest',
  'next', 'chain', 'soundBtn', 'resetBtn', 'restartBtn'].forEach(id => els[id] = makeEl(id));
 
