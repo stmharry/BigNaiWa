@@ -1291,6 +1291,7 @@
 
   /* 面板中的“下一个” */
   function drawNext() {
+    powers.classList[state.pending >= 8 ? 'add' : 'remove']('large-piece');
     pickIcon.src = FRUITS[state.next].file;
     const w = nextCanvas.width;
     const h = nextCanvas.height;
