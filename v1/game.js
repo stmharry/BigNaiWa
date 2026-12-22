@@ -92,6 +92,8 @@
   const canvas    = document.getElementById('game');
   const ctx       = canvas.getContext('2d');
   const stage     = document.getElementById('stage');
+  const scoreBtn  = document.getElementById('scoreBtn');
+  const scoreLabel = document.getElementById('scoreLabel');
   const scoreEl   = document.getElementById('score');
   const bestEl    = document.getElementById('best');
   const finalScoreEl = document.getElementById('finalScore');
@@ -518,6 +520,65 @@
     b.sqA = Math.atan2(ny, nx);
   }
 
+  /* 连点分数五次，解锁本局的摇一摇。所有计时都跟随物理更新。 */
+  const SHAKE_TIME = 0.65;
+  const SETTLE_TIME = 1;
+  const RECHARGE = 2.4;
+  const shake = { taps: 0, start: 0, unlocked: false, remaining: 0, combo: 0 };
+
+  function paintShake() {
+    const charging = shake.remaining > 0;
+    scoreLabel.textContent = !shake.unlocked ? '分数' : charging ? '蓄力中' : '摇一摇 ∞';
+    scoreBtn.classList[shake.unlocked ? 'add' : 'remove']('unlocked');
+    scoreBtn.classList[charging ? 'add' : 'remove']('charging');
+    scoreBtn.setAttribute('aria-disabled', String(charging || state.over));
+    scoreBtn.title = shake.unlocked ? '摇一摇 (S) · 本局不计入最高分和排行榜' : '';
+  }
+
+  function startShake() {
+    if (!shake.unlocked || shake.remaining > 0 || state.over || state.freeze > 0) return;
+    shake.remaining = RECHARGE;
+    shake.combo = 0;
+    paintShake();
+    canvas.classList.add('shaking');
+    for (const b of state.balls) {
+      const lift = Math.sqrt(24 / b.r);
+      b.vy = -rand(510, 720) * lift;
+      b.vx = rand(-300, 300) * lift;
+      b.overTime = 0;
+    }
+    Sound.tone(125, 45, 0.32, 0.14, 'triangle');
+    haptic([26, 60, 18]);
+  }
+
+  function updateShake(dt) {
+    shake.remaining = Math.max(0, shake.remaining - dt);
+    const t = RECHARGE - shake.remaining;
+    if (t < SHAKE_TIME) {
+      const push = 11500 * Math.cos(t * Math.PI * 10) * (1 - t / SHAKE_TIME);
+      for (const b of state.balls) b.vx += push * dt * Math.sqrt(24 / b.r);
+    } else {
+      canvas.classList.remove('shaking');
+      if (t < SHAKE_TIME + SETTLE_TIME) {
+        // 只对最近的同级水果施力，合成仍由碰撞检测决定。
+        for (const b of state.balls) {
+          let target = null, range = 2 * b.r + 160;
+          for (const a of state.balls) {
+            if (a === b || a.tier !== b.tier) continue;
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (d < range) { range = d; target = a; }
+          }
+          if (target && range > 0) {
+            const impulse = 2100 * dt / range;
+            b.vx += (target.x - b.x) * impulse;
+            b.vy += (target.y - b.y) * impulse;
+          }
+        }
+      }
+    }
+    if (!shake.remaining) paintShake();
+  }
+
   function processMerges(merges) {
     for (let k = 0; k < merges.length; k++) {
       const a = merges[k][0];
@@ -525,6 +586,13 @@
       const mx = (a.x + b.x) * 0.5;
       const my = (a.y + b.y) * 0.5;
       const tier = a.tier;
+      if (shake.remaining > 0 && ++shake.combo >= 2) {
+        const pitch = 440 * Math.pow(2, Math.min(shake.combo, 9) / 6);
+        Sound.tone(pitch, pitch * 1.25, 0.28, 0.1, 'triangle');
+        burst(mx, my, tier, 24, 360);
+        state.floats = state.floats.filter(f => !f.combo);
+        state.floats.push({ x: W / 2, y: 215, text: shake.combo + ' 连击！', life: 0.65, big: true, combo: true });
+      }
 
       if (tier >= MAX_TIER) {
         /* 两只神奶蛙 → 一起炸掉，拿一大笔奖励分（外加一枚复活币）。
@@ -629,7 +697,7 @@
 
   function addScore(n, x, y, text) {
     state.score += n;
-    if (state.score > state.best) {
+    if (!shake.unlocked && state.score > state.best) {
       state.best = state.score;
       localStorage.setItem(BEST_KEY, String(state.best));
       bestEl.textContent = state.best;
@@ -716,7 +784,7 @@
     if (overPanelEl) overPanelEl.hidden = false;
     if (overlayEl) overlayEl.classList.add('show');
     /* 交给排行榜模块（没加载也不影响） */
-    if (window.DanaiwaBoard && window.DanaiwaBoard.onGameOver) {
+    if (!shake.unlocked && window.DanaiwaBoard && window.DanaiwaBoard.onGameOver) {
       window.DanaiwaBoard.onGameOver(state.score);
     }
   }
@@ -732,6 +800,7 @@
 
   function gameOver() {
     state.over = true;
+    paintShake();
     finalScoreEl.textContent = state.score;
     finalBestEl.textContent = state.best;
     Sound.over();
@@ -766,6 +835,7 @@
     state.danger = false;
     state.ready = true;
     state.cooldown = 0;
+    paintShake();
     state.flash = 0.6;               // 闪一下，让玩家知道救回来了
     if (revivePromptEl) revivePromptEl.hidden = true;
     if (overlayEl) overlayEl.classList.remove('show');
@@ -788,6 +858,12 @@
     state.revives = 0;        // 复活币只在本局有效，重开清零
     state.reviveGiven = 0;
     state.freeze = 0;
+    shake.taps = 0;
+    shake.unlocked = false;
+    shake.remaining = 0;
+    canvas.classList.remove('shaking');
+    overlayEl.classList.remove('assisted');
+    paintShake();
     state.pending = pickSpawnTier();
     state.next = pickSpawnTier(state.pending);
     if (overlayEl) overlayEl.classList.remove('show');
@@ -1171,11 +1247,13 @@
       if (state.cooldown <= 0) state.ready = true;
     }
 
+    if (shake.remaining > 0) updateShake(dt);
+
     /* 物理：子步细分，保证小水果不被穿透 */
     const sub = dt / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) stepPhysics(sub);
 
-    checkGameOver(dt);
+    if (shake.remaining <= RECHARGE - SHAKE_TIME - SETTLE_TIME) checkGameOver(dt);
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.2);
   }
 
@@ -1253,8 +1331,30 @@
     return tag === 'input' || tag === 'textarea' || t.isContentEditable === true;
   }
 
+  scoreBtn.addEventListener('click', (e) => {
+    if (e.detail) scoreBtn.blur();
+    if (state.over || state.freeze > 0) return;
+    if (!shake.unlocked) {
+      const now = performance.now();
+      if (!shake.taps || now - shake.start > 2000) {
+        shake.start = now;
+        shake.taps = 0;
+      }
+      if (++shake.taps < 5) return;
+      shake.unlocked = true;
+      overlayEl.classList.add('assisted');
+      state.floats.push({ x: W / 2, y: 290, text: '无限摇一摇！', life: 0.9, big: true });
+      state.floats.push({ x: W / 2, y: 348, text: '点分数或按 S · 本局不计排名', life: 1.9 });
+      Sound.bonus();
+    }
+    startShake();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (isTyping(e)) return;
+    if (e.target === scoreBtn && (e.code === 'Enter' || e.code === 'Space')) return;
+    if (e.code === 'KeyS' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !document.querySelector('.modal.show')) startShake();
 
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
       state.aimX = clamp(state.aimX - 14, WALL, W);

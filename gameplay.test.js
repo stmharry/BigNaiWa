@@ -44,7 +44,7 @@ function makeEl(id) {
 }
 
 const els = {};
-['game', 'stage', 'overlay', 'score', 'best', 'finalScore', 'finalBest', 'next', 'chain',
+['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score', 'best', 'finalScore', 'finalBest', 'next', 'chain',
  'soundBtn', 'resetBtn', 'restartBtn', 'revivePrompt', 'overPanel', 'reviveScore',
  'reviveLeft', 'reviveBtn', 'giveUpBtn', 'reviveBadge', 'reviveCount',
  'boardBtn', 'boardBtn2', 'boardModal', 'boardList', 'boardClose', 'boardRefresh',
@@ -205,6 +205,49 @@ G.update(0.05);
 eq(G.state.freeze, 0, '倒计时结束后归零');
 G.update(1 / 60);
 eq(G.state.freeze, 0, '之后正常走更新，不报错');
+
+/* ---------- G. 隐藏摇一摇 ---------- */
+console.log('\n[G] 摇一摇解锁、连击和成绩隔离');
+G.reset();
+let now = 0;
+sandbox.performance.now = () => now;
+const scoreBtn = els.scoreBtn;
+const pressS = () => winListeners.keydown({ code: 'KeyS' });
+const advance = frames => { for (let i = 0; i < frames; i++) G.update(1 / 60); };
+const best = G.state.best, calls = gameOverCalls;
+const piece = G.makeBall(210, 630, 0);
+G.state.balls.push(piece);
+pressS();
+eq(piece.vy, 0, '未解锁时 S 无效');
+for (let i = 0; i < 4; i++) scoreBtn.click();
+now += 2100;
+scoreBtn.click();
+eq(piece.vy, 0, '超时重新计数');
+for (let i = 0; i < 4; i++) scoreBtn.click();
+ok(piece.vy < 0 && scoreBtn.classList.contains('charging'), '第五下弹起水果并开始蓄力');
+piece.vy = 0;
+pressS();
+scoreBtn.click();
+eq(piece.vy, 0, '蓄力期间不能重复触发');
+G.state.balls = [G.makeBall(80, 500, 0), G.makeBall(85, 500, 0),
+                 G.makeBall(300, 500, 1), G.makeBall(305, 500, 1)];
+advance(1);
+ok(G.state.floats.some(f => f.text === '2 连击！'), '两次碰撞合成触发连击');
+advance(150);
+ok(!scoreBtn.classList.contains('charging'), '蓄力结束');
+pressS();
+ok(G.state.balls.every(b => b.vy < 0), '解锁后 S 再次弹起水果');
+G.addScore(best + 1);
+eq(G.state.best, best, '辅助成绩不更新最高分');
+eq(sandbox.localStorage.getItem('danaiwa.best.v1'), String(best), '不覆盖存档');
+G.gameOver();
+G.settle();
+eq(gameOverCalls, calls, '辅助成绩不上榜');
+G.reset();
+ok(!scoreBtn.classList.contains('unlocked') && !els.game.classList.contains('shaking'), '重开清除摇一摇');
+G.addScore(1);
+G.gameOver();
+eq(gameOverCalls, calls + 1, '重开后恢复普通上榜');
 
 console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

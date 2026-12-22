@@ -43,7 +43,7 @@ function makeEl(id) {
   return el;
 }
 const els = {};
-['game', 'stage', 'overlay', 'score', 'best', 'finalScore', 'finalBest',
+['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score', 'best', 'finalScore', 'finalBest',
  'next', 'chain', 'soundBtn', 'resetBtn', 'restartBtn'].forEach(id => els[id] = makeEl(id));
 
 const rafQueue = [];

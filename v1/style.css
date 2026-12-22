@@ -304,6 +304,44 @@ body {
 
 .stat-best { color: #e79a1f; }
 
+#scoreBtn {
+  appearance: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+#scoreBtn.unlocked {
+  cursor: pointer;
+  color: #642500;
+  background: linear-gradient(125deg, #ffea86, #ffad52);
+  box-shadow: inset 0 -3px #ed872d, 0 3px 12px #ff9c4544;
+}
+
+#scoreBtn.unlocked .stat-label {
+  color: inherit;
+  font-weight: 800;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+#scoreBtn.charging { background: #ffe4bf; box-shadow: none; cursor: wait; }
+.shake-note, .assisted #submitBox { display: none !important; }
+.assisted .shake-note { display: block !important; color: #a24d0b; font-size: 14px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #game.shaking { animation: shake .65s ease-out; }
+  @keyframes shake {
+    10%, 40% { transform: translate(6px, -3px); }
+    25%, 55% { transform: translate(-6px, 2px); }
+    70% { transform: translate(4px, -1px); }
+    85% { transform: translateX(-2px); }
+  }
+}
+
 /* 复活币：浮在棋盘左上角的小胶囊。
    刻意不放进 .stats —— 手机上面板是横向 flex，多一个卡片会把分数卡挤到
    52px 宽还折行（实测面板从 66px 涨到 102px，整个版式被顶开）。 */
