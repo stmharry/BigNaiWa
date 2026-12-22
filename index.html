@@ -12,7 +12,7 @@
 <!-- ↓ Monetag 站点验证：把后台给的 meta 标签粘在下面这一行 ↓ -->
 
 <title>合成大奶娃</title>
-<link rel="stylesheet" href="style.css?ver=e6d45dd">
+<link rel="stylesheet" href="style.css?ver=bad38f7">
 </head>
 <body>
 
@@ -28,6 +28,26 @@
          这里 pointer-events 关掉，永远不会挡住投放。 -->
     <div class="revive-chip" id="reviveBadge" hidden>
       <span class="revive-chip-ico" aria-hidden="true">🪙</span><span id="reviveCount">×0</span>
+    </div>
+
+    <div id="powers" hidden>
+      <button type="button" id="magnetBtn" aria-label="超级磁铁" title="超级磁铁 (M) · 吸引全场同级角色">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 4v10a6 6 0 0 0 12 0V4" stroke-width="5"/>
+          <path d="M6 4v3m12-3v3" stroke="white" stroke-width="3"/>
+        </svg>
+        <span>磁铁</span>
+      </button>
+      <button type="button" id="rainBtn" aria-label="幸运雨" title="幸运雨 (J) · 连落四对相同角色">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 14a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.6 3.6 0 1 1 18 14Z" fill="currentColor"/>
+          <path d="m7 17-1 2m6-2-2 4m7-4-1 2" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span>幸运雨</span>
+      </button>
+      <button type="button" id="pickNext" hidden aria-haspopup="dialog" aria-label="选择下一个" title="选择下一个 (N)">
+        <span>下一个</span><img id="pickIcon" alt=""> ▾
+      </button>
     </div>
 
     <div class="overlay" id="overlay">
@@ -53,7 +73,7 @@
           <p class="dialog-score">本局得分 <strong id="finalScore">0</strong></p>
           <p class="dialog-best">最高分 <span id="finalBest">0</span></p>
 
-          <p class="shake-note">摇一摇模式 · 本局不计入最高分和排行榜</p>
+          <p class="shake-note">自由模式 · 本局不计入最高分和排行榜</p>
           <div class="submit-box" id="submitBox">
             <p class="submit-msg" id="submitMsg">正在结算…</p>
             <p class="my-name">昵称：<strong id="myNameLabel">默认用户</strong>
@@ -93,15 +113,15 @@
       </div>
     </div>
 
-    <div class="next-box">
+    <button class="next-box" type="button" id="nextBtn" disabled aria-haspopup="dialog">
       <span class="box-label">下一个</span>
-      <canvas id="next" width="160" height="160" aria-label="下一个"></canvas>
-    </div>
+      <canvas id="next" width="160" height="160" aria-hidden="true"></canvas>
+    </button>
 
     <div class="chain-box">
       <span class="box-label">合成表</span>
       <canvas id="chain" width="680" height="112" aria-label="合成顺序"></canvas>
-      <p class="chain-note">✨ 两个神奶蛙撞在一起会一起炸掉，换 <strong>500 分</strong> + <strong>一枚复活币</strong></p>
+      <p class="chain-note">✨ 两个神奶蛙合成奶粉。两个奶粉碰撞，获得 <strong>500 分</strong> + <strong>一枚复活币</strong></p>
     </div>
 
     <div class="actions">
@@ -125,6 +145,22 @@
   </aside>
 
 </main>
+
+<dialog id="picker" aria-labelledby="pickerTitle">
+  <header class="modal-head">
+    <h2 id="pickerTitle">选择角色</h2>
+    <button class="icon-btn" id="pickerClose" type="button" aria-label="关闭">✕</button>
+  </header>
+  <div class="pick-slots" role="group" aria-label="替换位置">
+    <button type="button" id="pickCurrent">手上这颗</button>
+    <button type="button" id="pickQueued">下一个</button>
+  </div>
+  <div id="pieces"></div>
+  <footer>
+    <p>只替换一颗，之后恢复随机。</p>
+    <button type="button" id="pickRandom">随机</button>
+  </footer>
+</dialog>
 
 <!-- ===== 排行榜弹窗 ===== -->
 <div class="modal" id="boardModal" aria-hidden="true" role="dialog" aria-label="排行榜">
@@ -168,13 +204,13 @@
 </div>
 
 <!-- 碰撞形状数据（按贴图轮廓自动生成，由 tools/build_parts.py 产出） -->
-<script src="assets/fruits/parts.js?ver=e6d45dd"></script>
+<script src="assets/fruits/parts.js?ver=bad38f7"></script>
 <!-- 极模糊占位图（内联 data URL，由 tools/make_blur.py 产出）：贴图没到位时先画它 -->
-<script src="assets/fruits/blur.js?ver=e6d45dd"></script>
-<script src="game.js?ver=e6d45dd"></script>
+<script src="assets/fruits/blur.js?ver=bad38f7"></script>
+<script src="game.js?ver=bad38f7"></script>
 <!-- 排行榜 -->
-<script src="leaderboard.min.js?ver=e6d45dd"></script>
+<script src="leaderboard.min.js?ver=bad38f7"></script>
 <!-- 赞助作者 -->
-<script src="sponsor.js?ver=e6d45dd"></script>
+<script src="sponsor.js?ver=bad38f7"></script>
 </body>
 </html>
