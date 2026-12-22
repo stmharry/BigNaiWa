@@ -99,6 +99,13 @@
   const finalScoreEl = document.getElementById('finalScore');
   const finalBestEl  = document.getElementById('finalBest');
   const nextCanvas = document.getElementById('next');
+  const nextBtn = document.getElementById('nextBtn');
+  const pickNext = document.getElementById('pickNext');
+  const pickIcon = document.getElementById('pickIcon');
+  const picker = document.getElementById('picker');
+  const pickCurrent = document.getElementById('pickCurrent');
+  const pickQueued = document.getElementById('pickQueued');
+  const pieces = document.getElementById('pieces');
   const nextCtx    = nextCanvas.getContext('2d');
   const chainCanvas = document.getElementById('chain');
   const chainCtx    = chainCanvas.getContext('2d');
@@ -520,7 +527,7 @@
     b.sqA = Math.atan2(ny, nx);
   }
 
-  /* 连点分数五次，解锁本局的摇一摇。所有计时都跟随物理更新。 */
+  /* 连点分数五次，解锁本局的摇一摇和自由选果。 */
   const SHAKE_TIME = 0.65;
   const SETTLE_TIME = 1;
   const RECHARGE = 2.4;
@@ -528,6 +535,7 @@
 
   function paintShake() {
     const charging = shake.remaining > 0;
+    pickNext.hidden = nextBtn.disabled = !shake.unlocked || state.over;
     scoreLabel.textContent = !shake.unlocked ? '分数' : charging ? '蓄力中' : '摇一摇 ∞';
     scoreBtn.classList[shake.unlocked ? 'add' : 'remove']('unlocked');
     scoreBtn.classList[charging ? 'add' : 'remove']('charging');
@@ -730,13 +738,18 @@
     state.aimX = clamp(x, lo, hi);
   }
 
+  // 自选的大号水果也要完整出现在场内。预览和投放使用同一高度。
+  function dropY(tier) {
+    return Math.max(DROP_Y, FRUITS[tier].r * Math.max(1, shapeOf(tier).rb) + 4);
+  }
+
   function tryDrop() {
-    if (state.over || !state.ready) return;
+    if (state.over || picker.open || !state.ready) return;
     const tier = state.pending;
     const [lo, hi] = aimLimit(tier);
     const x = clamp(state.aimX, lo, hi);
 
-    const ball = makeBall(x, DROP_Y, tier, 0, 130);
+    const ball = makeBall(x, dropY(tier), tier, 0, 130);
     state.balls.push(ball);
 
     state.ready = false;
@@ -858,6 +871,7 @@
     state.revives = 0;        // 复活币只在本局有效，重开清零
     state.reviveGiven = 0;
     state.freeze = 0;
+    if (picker.open) picker.close();
     shake.taps = 0;
     shake.unlocked = false;
     shake.remaining = 0;
@@ -1078,6 +1092,7 @@
     const r = FRUITS[tier].r;
     const [lo, hi] = aimLimit(tier);
     const x = clamp(state.aimX, lo, hi);
+    const y = dropY(tier);
     const bob = Math.sin(performance.now() / 320) * 2.5;
     const ready = state.ready;
 
@@ -1088,7 +1103,7 @@
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = 'rgba(200,140,90,.45)';
       ctx.beginPath();
-      ctx.moveTo(x, DROP_Y + r + 4);
+      ctx.moveTo(x, y + r + 4);
       ctx.lineTo(x, H - WALL);
       ctx.stroke();
       ctx.restore();
@@ -1097,7 +1112,7 @@
       ctx.globalAlpha = 0.22;
       ctx.fillStyle = FRUITS[tier].c1;
       ctx.beginPath();
-      ctx.arc(x, DROP_Y + bob, r, 0, Math.PI * 2);
+      ctx.arc(x, y + bob, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1106,7 +1121,7 @@
        不然这段时间棋盘上只剩右上角的“下一个”，很容易被当成当前这颗 */
     ctx.save();
     if (!ready) ctx.globalAlpha = 0.4;
-    drawFruit(ctx, x, DROP_Y + bob, r, tier, 0, 1);
+    drawFruit(ctx, x, y + bob, r, tier, 0, 1);
     ctx.restore();
   }
 
@@ -1149,7 +1164,7 @@
     ctx.globalAlpha = 1;
 
     /* 顶棚下一颗预览 */
-    drawTopPreview();
+    if (pickNext.hidden) drawTopPreview();
   }
 
   function drawTopPreview() {
@@ -1173,6 +1188,7 @@
 
   /* 面板中的“下一个” */
   function drawNext() {
+    pickIcon.src = FRUITS[state.next].file;
     const w = nextCanvas.width;
     const h = nextCanvas.height;
     nextCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1232,11 +1248,12 @@
     }
     if (guard >= 5) acc = 0;
 
-    render(dt);
+    render(picker.open ? 0 : dt);
     requestAnimationFrame(frame);
   }
 
   function update(dt) {
+    if (picker.open) return;
     /* 清场命中定格：世界停一下，但画面照常重绘 */
     if (state.freeze > 0) { state.freeze = Math.max(0, state.freeze - dt); return; }
 
@@ -1289,6 +1306,11 @@
      鼠标保持「移动瞄准、按下即投」的桌面手感。 */
   let touchAiming = false;
 
+  // 点右上角的预览不能同时触发棋盘投放。
+  for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+    pickNext.addEventListener(type, e => e.stopPropagation());
+  }
+
   stage.addEventListener('pointermove', (e) => {
     if (state.over) return;
     if (e.pointerType === 'touch' && !touchAiming) return;
@@ -1331,6 +1353,58 @@
     return tag === 'input' || tag === 'textarea' || t.isContentEditable === true;
   }
 
+  let pickSlot = 'next';
+  const choices = [];
+
+  function selectSlot(slot) {
+    pickSlot = slot;
+    pickCurrent.setAttribute('aria-pressed', String(slot === 'pending'));
+    pickQueued.setAttribute('aria-pressed', String(slot === 'next'));
+    choices.forEach((btn, i) => btn.setAttribute('aria-current', String(i === state[slot])));
+  }
+
+  function choosePiece(tier) {
+    if (!picker.open || !shake.unlocked || state.over) return;
+    const other = pickSlot === 'next' ? state.pending : state.next;
+    state[pickSlot] = tier === null ? pickSpawnTier(other) : tier;
+    drawNext();
+    picker.close();
+    Sound.merge(2);
+    haptic(12);
+  }
+
+  function openPicker(event) {
+    if (!shake.unlocked || state.over || picker.open || touchAiming) return;
+    if (event && event.detail) event.currentTarget.blur();
+    if (!choices.length) {
+      // 最后一格重新随机，只抽普通掉落池。
+      for (const [tier, fruit] of [...FRUITS, null].entries()) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const icon = document.createElement(fruit ? 'img' : 'span');
+        if (fruit) {
+          icon.src = fruit.file;
+          icon.alt = '';
+        } else {
+          icon.textContent = '?';
+        }
+        btn.append(icon, fruit ? fruit.name : '随机');
+        btn.addEventListener('click', () => choosePiece(fruit ? tier : null));
+        choices.push(btn);
+        pieces.append(btn);
+      }
+    }
+    selectSlot('next');
+    picker.showModal();
+    pickQueued.focus();
+  }
+
+  nextBtn.addEventListener('click', openPicker);
+  pickNext.addEventListener('click', openPicker);
+  pickCurrent.addEventListener('click', () => selectSlot('pending'));
+  pickQueued.addEventListener('click', () => selectSlot('next'));
+  document.getElementById('pickerClose').addEventListener('click', () => picker.close());
+
   scoreBtn.addEventListener('click', (e) => {
     if (e.detail) scoreBtn.blur();
     if (state.over || state.freeze > 0) return;
@@ -1343,16 +1417,19 @@
       if (++shake.taps < 5) return;
       shake.unlocked = true;
       overlayEl.classList.add('assisted');
-      state.floats.push({ x: W / 2, y: 290, text: '无限摇一摇！', life: 0.9, big: true });
-      state.floats.push({ x: W / 2, y: 348, text: '点分数或按 S · 本局不计排名', life: 1.9 });
+      state.floats.push({ x: W / 2, y: 290, text: '自由模式！', life: 0.9, big: true });
+      state.floats.push({ x: W / 2, y: 348, text: '点分数摇一摇 · 点下一个选果', life: 1.9 });
+      state.floats.push({ x: W / 2, y: 379, text: '本局不计排名', life: 1.9 });
       Sound.bonus();
     }
     startShake();
   });
 
   window.addEventListener('keydown', (e) => {
-    if (isTyping(e)) return;
-    if (e.target === scoreBtn && (e.code === 'Enter' || e.code === 'Space')) return;
+    if (picker.open || isTyping(e)) return;
+    if ([scoreBtn, nextBtn, pickNext].includes(e.target) && (e.code === 'Enter' || e.code === 'Space')) return;
+    if (e.code === 'KeyN' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        shake.unlocked && !document.querySelector('.modal.show')) openPicker();
     if (e.code === 'KeyS' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
         !document.querySelector('.modal.show')) startShake();
 

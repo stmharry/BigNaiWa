@@ -38,13 +38,16 @@ function makeEl(id) {
     addEventListener(t, fn) { el._h[t] = fn; },
     click() { if (el._h.click) el._h.click({ preventDefault() {} }); },
     querySelector: () => ({ textContent: '', style: {}, classList: { add() {}, remove() {} } }),
+    children: [], append(...nodes) { this.children.push(...nodes); },
+    showModal() { this.open = true; }, close() { this.open = false; },
     setAttribute() {}, focus() {}, select() {}, blur() {}
   };
   return el;
 }
 
 const els = {};
-['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score', 'best', 'finalScore', 'finalBest', 'next', 'chain',
+['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score',
+ 'picker', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest', 'next', 'chain',
  'soundBtn', 'resetBtn', 'restartBtn', 'revivePrompt', 'overPanel', 'reviveScore',
  'reviveLeft', 'reviveBtn', 'giveUpBtn', 'reviveBadge', 'reviveCount',
  'boardBtn', 'boardBtn2', 'boardModal', 'boardList', 'boardClose', 'boardRefresh',
@@ -248,6 +251,46 @@ ok(!scoreBtn.classList.contains('unlocked') && !els.game.classList.contains('sha
 G.addScore(1);
 G.gameOver();
 eq(gameOverCalls, calls + 1, '重开后恢复普通上榜');
+
+console.log('\n[H] 自由选果');
+G.reset();
+const pressN = () => winListeners.keydown({ code: 'KeyN' });
+pressN();
+ok(!els.picker.open && els.pickNext.hidden && els.nextBtn.disabled, '普通局不能选果');
+for (let i = 0; i < 5; i++) scoreBtn.click();
+const initial = G.state.pending;
+pressN();
+ok(els.picker.open && !els.pickNext.hidden && !els.nextBtn.disabled, '自由模式按 N 打开选果');
+eq(els.pieces.children.length, 12, '11 种水果和随机');
+G.tryDrop();
+advance(180);
+ok(!G.state.balls.length && scoreBtn.classList.contains('charging'), '选果暂停物理、蓄力和投放');
+els.pieces.children[10].click();
+eq(G.state.pending, initial, '选择下一颗不影响手上这颗');
+eq(G.state.next, 10, '可选神奶蛙');
+eq(els.pickIcon.src, G.FRUITS[10].file, '右上角预览更新');
+G.tryDrop();
+eq(G.state.balls[0].tier, initial, '先投出手上这颗');
+eq(G.state.pending, 10, '所选水果接着出现在手上');
+ok(G.state.next <= 4, '后续恢复普通掉落池');
+advance(30);
+els.pickNext.click();
+els.pickCurrent.click();
+const queued = G.state.next;
+els.pieces.children[9].click();
+eq(G.state.pending, 9, '也能直接替换手上这颗');
+eq(G.state.next, queued, '替换手上这颗保留队列');
+G.tryDrop();
+const large = G.state.balls[G.state.balls.length - 1];
+ok(large.tier === 9 && large.y >= large.rb, '大号水果从场内投放');
+els.nextBtn.click();
+els.pieces.children[10].click();
+els.nextBtn.click();
+els.pieces.children[11].click();
+ok(G.state.next <= 4 && G.state.next !== G.state.pending, '随机选择遵循普通规则');
+els.nextBtn.click();
+G.reset();
+ok(!els.picker.open && els.pickNext.hidden && els.nextBtn.disabled, '重开关掉选果并隐藏入口');
 
 console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
