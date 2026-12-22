@@ -12,7 +12,7 @@
 <!-- ↓ Monetag 站点验证：把后台给的 meta 标签粘在下面这一行 ↓ -->
 
 <title>合成大奶娃</title>
-<link rel="stylesheet" href="style.css?ver=bad38f7">
+<link rel="stylesheet" href="style.css?ver=87649a9">
 </head>
 <body>
 
@@ -113,6 +113,17 @@
       </div>
     </div>
 
+    <div id="modes" hidden>
+      <button id="godBtn" type="button" aria-pressed="false" aria-keyshortcuts="G" title="无敌模式 (G) · 不会越线失败，自动缩放">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3.5 5.5v6q0 6 8.5 10.5 8.5-4.5 8.5-10.5v-6Z"/><path d="m8 12 3 3 5-6"/></svg>
+        无敌模式
+      </button>
+      <button id="autoRainBtn" type="button" aria-pressed="false" aria-keyshortcuts="C" title="连续雨 (C) · 持续落下成对角色">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.6 3.6 0 1 1 18 13ZM7 17l-1 2m6-2-2 4m7-4-1 2"/></svg>
+        连续雨
+      </button>
+    </div>
+
     <button class="next-box" type="button" id="nextBtn" disabled aria-haspopup="dialog">
       <span class="box-label">下一个</span>
       <canvas id="next" width="160" height="160" aria-hidden="true"></canvas>
@@ -204,13 +215,13 @@
 </div>
 
 <!-- 碰撞形状数据（按贴图轮廓自动生成，由 tools/build_parts.py 产出） -->
-<script src="assets/fruits/parts.js?ver=bad38f7"></script>
+<script src="assets/fruits/parts.js?ver=87649a9"></script>
 <!-- 极模糊占位图（内联 data URL，由 tools/make_blur.py 产出）：贴图没到位时先画它 -->
-<script src="assets/fruits/blur.js?ver=bad38f7"></script>
-<script src="game.js?ver=bad38f7"></script>
+<script src="assets/fruits/blur.js?ver=87649a9"></script>
+<script src="game.js?ver=87649a9"></script>
 <!-- 排行榜 -->
-<script src="leaderboard.min.js?ver=bad38f7"></script>
+<script src="leaderboard.min.js?ver=87649a9"></script>
 <!-- 赞助作者 -->
-<script src="sponsor.js?ver=bad38f7"></script>
+<script src="sponsor.js?ver=87649a9"></script>
 </body>
 </html>
