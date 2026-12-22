@@ -30,9 +30,25 @@
       <span class="revive-chip-ico" aria-hidden="true">🪙</span><span id="reviveCount">×0</span>
     </div>
 
-    <button type="button" id="pickNext" hidden aria-haspopup="dialog" aria-label="选择下一个" title="选择下一个 (N)">
-      下一个 <img id="pickIcon" alt=""> ▾
-    </button>
+    <div id="powers" hidden>
+      <button type="button" id="magnetBtn" aria-label="超级磁铁" title="超级磁铁 (M) · 吸引全场同级角色">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 4v10a6 6 0 0 0 12 0V4" stroke-width="5"/>
+          <path d="M6 4v3m12-3v3" stroke="white" stroke-width="3"/>
+        </svg>
+        <span>磁铁</span>
+      </button>
+      <button type="button" id="rainBtn" aria-label="幸运雨" title="幸运雨 (J) · 连落四对相同角色">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 14a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.6 3.6 0 1 1 18 14Z" fill="currentColor"/>
+          <path d="m7 17-1 2m6-2-2 4m7-4-1 2" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span>幸运雨</span>
+      </button>
+      <button type="button" id="pickNext" hidden aria-haspopup="dialog" aria-label="选择下一个" title="选择下一个 (N)">
+        <span>下一个</span><img id="pickIcon" alt=""> ▾
+      </button>
+    </div>
 
     <div class="overlay" id="overlay">
       <div class="dialog">

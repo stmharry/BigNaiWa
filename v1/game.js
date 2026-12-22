@@ -99,6 +99,9 @@
   const finalScoreEl = document.getElementById('finalScore');
   const finalBestEl  = document.getElementById('finalBest');
   const nextCanvas = document.getElementById('next');
+  const powers = document.getElementById('powers');
+  const magnetBtn = document.getElementById('magnetBtn');
+  const rainBtn = document.getElementById('rainBtn');
   const nextBtn = document.getElementById('nextBtn');
   const pickNext = document.getElementById('pickNext');
   const pickIcon = document.getElementById('pickIcon');
@@ -527,15 +530,124 @@
     b.sqA = Math.atan2(ny, nx);
   }
 
-  /* 连点分数五次，解锁本局的摇一摇和选择角色。 */
+  /* 连点分数五次，解锁本局的自由模式。 */
   const SHAKE_TIME = 0.65;
   const SETTLE_TIME = 1;
   const RECHARGE = 2.4;
   const shake = { taps: 0, start: 0, unlocked: false, remaining: 0, combo: 0 };
 
+  const magnet = { button: magnetBtn, duration: 3, cooldown: 5, remaining: 0 };
+  const rain = { button: rainBtn, duration: 2.4, cooldown: 5, remaining: 0, wave: 0, tier: 0 };
+  const lanes = [110, 310, 160, 260];
+  const fieldLines = [];
+
+  function active(power) {
+    return power.remaining > power.cooldown - power.duration;
+  }
+
+  function comboActive() {
+    return shake.remaining > 0 || active(magnet) || active(rain);
+  }
+
+  function paintPower(power) {
+    power.button.disabled = power.remaining > 0;
+    power.button.setAttribute('data-active', String(active(power)));
+    power.button.style.backgroundSize = (100 * (1 - power.remaining / power.cooldown)) + '% 100%';
+  }
+
+  function startPower(power) {
+    if (!shake.unlocked || state.over || picker.open || power.remaining > 0) return;
+    if (!comboActive()) shake.combo = 0;
+    power.remaining = power.cooldown;
+    paintPower(power);
+    for (const b of state.balls) b.overTime = 0;
+    if (power === rain) {
+      rain.wave = 0;
+      // 一轮四对使用同一等级，限制体积，避免高等级角色瞬间填满棋盘。
+      rain.tier = Math.min(state.pending, 2);
+    }
+    const pulling = power === magnet;
+    state.floats.push({ x: W / 2, y: pulling ? 156 : 190,
+      text: pulling ? '超级磁铁！' : '幸运雨！', life: 0.85 });
+    Sound.tone(pulling ? 165 : 523, pulling ? 660 : 1047, 0.32, 0.09, 'triangle');
+    haptic(pulling ? [20, 40, 20] : 30);
+  }
+
+  function rainPair(wave) {
+    const tier = rain.tier;
+    const r = FRUITS[tier].r * shapeOf(tier).rb;
+    const offset = r + 17;
+    const y = r + 6;
+    // 顶部被占时改道；整排都堵住时跳过这一波，不在其他角色体内生成。
+    for (let i = 0; i < lanes.length; i++) {
+      const x = lanes[(wave + i) % lanes.length];
+      if (state.balls.some(b => Math.hypot(Math.abs(b.x - x) - offset, b.y - y) < b.rb + r)) continue;
+      for (const side of [-1, 1]) {
+        const px = x + side * offset;
+        state.balls.push(makeBall(px, y, tier, -side * 92, 150));
+        burst(px, y, tier, 8, 105);
+      }
+      const note = [523, 659, 784, 1047][wave];
+      Sound.tone(note, note, 0.21, 0.09, 'triangle');
+      return;
+    }
+  }
+
+  function attractMatches(dt, strong) {
+    for (const b of state.balls) {
+      let target = null, range = strong ? Infinity : 2 * b.r + 160;
+      for (const a of state.balls) {
+        if (a === b || a.tier !== b.tier) continue;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < range) { range = d; target = a; }
+      }
+      if (!target || !range) continue;
+      const dx = (target.x - b.x) / range, dy = (target.y - b.y) / range;
+      let impulse = 2100 * dt;
+      if (strong) {
+        // 限制沿吸引方向的速度，避免远距离加速后穿透小角色。
+        const approach = b.vx * dx + b.vy * dy;
+        impulse = clamp(850 - approach, 0, 5600 * dt);
+        fieldLines.push([b, target]);
+      }
+      b.vx += dx * impulse;
+      b.vy += dy * impulse;
+    }
+  }
+
+  function updatePowers(dt) {
+    for (const power of [magnet, rain]) {
+      if (power.remaining <= 0) continue;
+      power.remaining = Math.max(0, power.remaining - dt);
+      paintPower(power);
+    }
+    if (active(rain) && rain.wave < lanes.length && rain.cooldown - rain.remaining >= rain.wave * 0.42) {
+      rainPair(rain.wave++);
+    }
+    fieldLines.length = 0;
+    if (active(magnet)) attractMatches(dt, true);
+  }
+
+  function drawField() {
+    if (!fieldLines.length) return;
+    ctx.save();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(134, 70, 226, .7)';
+    ctx.setLineDash([5, 7]);
+    ctx.lineDashOffset = magnet.remaining * 42;
+    ctx.beginPath();
+    for (const [a, b] of fieldLines) {
+      if (a.dead || b.dead) continue;
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function paintShake() {
     const charging = shake.remaining > 0;
-    pickNext.hidden = nextBtn.disabled = !shake.unlocked || state.over;
+    powers.hidden = pickNext.hidden = nextBtn.disabled = !shake.unlocked || state.over;
     scoreLabel.textContent = !shake.unlocked ? '分数' : charging ? '蓄力中' : '摇一摇 ∞';
     scoreBtn.classList[shake.unlocked ? 'add' : 'remove']('unlocked');
     scoreBtn.classList[charging ? 'add' : 'remove']('charging');
@@ -545,8 +657,8 @@
 
   function startShake() {
     if (!shake.unlocked || shake.remaining > 0 || state.over || state.freeze > 0) return;
+    if (!comboActive()) shake.combo = 0;
     shake.remaining = RECHARGE;
-    shake.combo = 0;
     paintShake();
     canvas.classList.add('shaking');
     for (const b of state.balls) {
@@ -567,22 +679,7 @@
       for (const b of state.balls) b.vx += push * dt * Math.sqrt(24 / b.r);
     } else {
       canvas.classList.remove('shaking');
-      if (t < SHAKE_TIME + SETTLE_TIME) {
-        // 只对最近的同级水果施力，合成仍由碰撞检测决定。
-        for (const b of state.balls) {
-          let target = null, range = 2 * b.r + 160;
-          for (const a of state.balls) {
-            if (a === b || a.tier !== b.tier) continue;
-            const d = Math.hypot(a.x - b.x, a.y - b.y);
-            if (d < range) { range = d; target = a; }
-          }
-          if (target && range > 0) {
-            const impulse = 2100 * dt / range;
-            b.vx += (target.x - b.x) * impulse;
-            b.vy += (target.y - b.y) * impulse;
-          }
-        }
-      }
+      if (t < SHAKE_TIME + SETTLE_TIME && !active(magnet)) attractMatches(dt, false);
     }
     if (!shake.remaining) paintShake();
   }
@@ -594,7 +691,7 @@
       const mx = (a.x + b.x) * 0.5;
       const my = (a.y + b.y) * 0.5;
       const tier = a.tier;
-      if (shake.remaining > 0 && ++shake.combo >= 2) {
+      if (comboActive() && ++shake.combo >= 2) {
         const pitch = 440 * Math.pow(2, Math.min(shake.combo, 9) / 6);
         Sound.tone(pitch, pitch * 1.25, 0.28, 0.1, 'triangle');
         burst(mx, my, tier, 24, 360);
@@ -875,6 +972,10 @@
     shake.taps = 0;
     shake.unlocked = false;
     shake.remaining = 0;
+    magnet.remaining = rain.remaining = 0;
+    fieldLines.length = 0;
+    paintPower(magnet);
+    paintPower(rain);
     canvas.classList.remove('shaking');
     overlayEl.classList.remove('assisted');
     paintShake();
@@ -1265,12 +1366,15 @@
     }
 
     if (shake.remaining > 0) updateShake(dt);
+    if (magnet.remaining > 0 || rain.remaining > 0) updatePowers(dt);
 
     /* 物理：子步细分，保证小水果不被穿透 */
     const sub = dt / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) stepPhysics(sub);
 
-    if (shake.remaining <= RECHARGE - SHAKE_TIME - SETTLE_TIME) checkGameOver(dt);
+    if (!active(magnet) && !active(rain) && shake.remaining <= RECHARGE - SHAKE_TIME - SETTLE_TIME) {
+      checkGameOver(dt);
+    }
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.2);
   }
 
@@ -1279,6 +1383,7 @@
     ctx.clearRect(0, 0, W, H);
 
     drawBoard();
+    drawField();
     drawBalls();
     drawAim();
     /* 定格期间把特效的 dt 也压成 0，让它跟世界一起停住 */
@@ -1306,9 +1411,9 @@
      鼠标保持「移动瞄准、按下即投」的桌面手感。 */
   let touchAiming = false;
 
-  // 点右上角的预览不能同时触发棋盘投放。
+  // 按技能和选角按钮不能同时触发棋盘投放。
   for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
-    pickNext.addEventListener(type, e => e.stopPropagation());
+    powers.addEventListener(type, e => e.stopPropagation());
   }
 
   stage.addEventListener('pointermove', (e) => {
@@ -1399,6 +1504,9 @@
     pickQueued.focus();
   }
 
+  for (const power of [magnet, rain]) {
+    power.button.addEventListener('click', () => startPower(power));
+  }
   nextBtn.addEventListener('click', openPicker);
   pickNext.addEventListener('click', openPicker);
   pickCurrent.addEventListener('click', () => selectSlot('pending'));
@@ -1427,11 +1535,15 @@
 
   window.addEventListener('keydown', (e) => {
     if (picker.open || isTyping(e)) return;
-    if ([scoreBtn, nextBtn, pickNext].includes(e.target) && (e.code === 'Enter' || e.code === 'Space')) return;
-    if (e.code === 'KeyN' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
-        shake.unlocked && !document.querySelector('.modal.show')) openPicker();
-    if (e.code === 'KeyS' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
-        !document.querySelector('.modal.show')) startShake();
+    if ([scoreBtn, nextBtn, pickNext, magnetBtn, rainBtn].includes(e.target) &&
+        (e.code === 'Enter' || e.code === 'Space')) return;
+    if (shake.unlocked && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !document.querySelector('.modal.show')) {
+      if (e.code === 'KeyN') openPicker();
+      if (e.code === 'KeyS') startShake();
+      if (e.code === 'KeyM') startPower(magnet);
+      if (e.code === 'KeyJ') startPower(rain);
+    }
 
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
       state.aimX = clamp(state.aimX - 14, WALL, W);
@@ -1535,6 +1647,16 @@
    * ------------------------------------------------------- */
 
   function boot() {
+    // 手机横屏时把技能挪到侧栏，避免遮挡准星。
+    if (window.matchMedia) {
+      const landscape = window.matchMedia('(max-width: 860px) and (orientation: landscape)');
+      const placePowers = () => {
+        if (landscape.matches) document.querySelector('.panel').prepend(powers);
+        else stage.insertBefore(powers, overlayEl);
+      };
+      landscape.addEventListener('change', placePowers);
+      placePowers();
+    }
     resizeCanvas();
     if (window.ResizeObserver) {
       new ResizeObserver(resizeCanvas).observe(stage);

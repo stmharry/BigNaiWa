@@ -47,6 +47,7 @@ function makeEl(id) {
 
 const els = {};
 ['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score',
+ 'powers', 'magnetBtn', 'rainBtn',
  'picker', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest', 'next', 'chain',
  'soundBtn', 'resetBtn', 'restartBtn', 'revivePrompt', 'overPanel', 'reviveScore',
  'reviveLeft', 'reviveBtn', 'giveUpBtn', 'reviveBadge', 'reviveCount',
@@ -291,6 +292,68 @@ ok(G.state.next <= 4 && G.state.next !== G.state.pending, '随机选择遵循普
 els.nextBtn.click();
 G.reset();
 ok(!els.picker.open && els.pickNext.hidden && els.nextBtn.disabled, '重开关掉选果并隐藏入口');
+
+console.log('\n[I] 超级磁铁与幸运雨');
+const hotkey = code => winListeners.keydown({ code });
+const unlock = () => {
+  G.reset();
+  for (let i = 0; i < 5; i++) scoreBtn.click();
+  advance(150);
+};
+hotkey('KeyM');
+hotkey('KeyJ');
+advance(2);
+ok(els.powers.hidden && !els.magnetBtn.disabled && !G.state.balls.length, '普通局不响应技能快捷键');
+unlock();
+const left = G.makeBall(50, 480, 1), right = G.makeBall(370, 480, 1);
+const odd = G.makeBall(210, 100, 3);
+G.state.balls = [left, right, odd];
+hotkey('KeyM');
+advance(1);
+ok(!els.powers.hidden && els.magnetBtn.disabled && !els.rainBtn.disabled, '磁铁与幸运雨独立蓄力');
+ok(left.vx > 0 && right.vx < 0 && odd.vx === 0, '磁铁跨场吸引同级角色，不吸引不同等级');
+advance(24);
+eq(G.state.score, 3, '远距离配对通过真实碰撞合成');
+unlock();
+const initialNext = G.state.next;
+G.state.pending = 10;
+els.rainBtn.click();
+advance(1);
+eq(G.state.balls.length, 2, '第一波成对落下');
+ok(G.state.balls.every(b => b.tier === 2), '大号角色触发时最多下三级角色');
+hotkey('KeyJ');
+advance(1);
+eq(G.state.balls.length, 2, '连按不叠加同一轮雨');
+pressN();
+const fill = els.rainBtn.style.backgroundSize;
+advance(320);
+eq(els.rainBtn.style.backgroundSize, fill, '选角暂停幸运雨和冷却');
+eq(G.state.balls.length, 2, '选角期间没有新角色落下');
+els.pickerClose.click();
+hotkey('KeyM');
+advance(180);
+eq(G.state.balls.reduce((mass, b) => mass + 2 ** b.tier, 0), 32, '四波共八颗，合成前后等级总量守恒');
+ok(G.state.score > 0 && G.state.floats.some(f => f.combo), '两种技能组合可触发连击');
+ok(G.state.pending === 10 && G.state.next === initialNext, '不消耗手上和下一颗');
+advance(130);
+ok(!els.rainBtn.disabled && !els.magnetBtn.disabled, '技能冷却结束');
+els.magnetBtn.click();
+hotkey('KeyJ');
+advance(1);
+ok(els.rainBtn.disabled && els.magnetBtn.disabled, '冷却后能再次同时触发');
+G.reset();
+advance(300);
+ok(els.powers.hidden && !G.state.balls.length && !els.magnetBtn.disabled && !els.rainBtn.disabled,
+   '重开清除未落下的雨和磁铁效果');
+unlock();
+G.state.balls = [G.makeBall(100, 82, 7), G.makeBall(315, 82, 8)];
+hotkey('KeyJ');
+advance(1);
+eq(G.state.balls.length, 2, '顶部堵塞则跳过该波');
+const savedCalls = gameOverCalls;
+G.gameOver();
+advance(60);
+ok(els.powers.hidden && gameOverCalls === savedCalls, '结算收起技能，不上榜');
 
 console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

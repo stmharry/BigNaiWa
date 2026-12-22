@@ -456,13 +456,24 @@ button.next-box {
 
 .next-box:enabled .box-label::after { content: " · 点选 ▾"; color: #a94a11; }
 
-#pickNext {
+#powers {
+  position: absolute;
+  inset: 7px 9px auto;
+  display: flex;
+  gap: 6px;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.stage:has(#powers:not([hidden])) .revive-chip { top: 56px; }
+
+#powers button {
+  pointer-events: auto;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  position: absolute;
-  top: 7px;
-  right: 9px;
+  cursor: pointer;
   min-height: 44px;
   border: none;
   border-radius: 22px;
@@ -470,7 +481,28 @@ button.next-box {
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: #7e3909;
+}
+
+#pickNext { margin-left: auto; color: #7e3909; }
+#magnetBtn { --tint: #efe3ff; --edge: #bea0fe; color: #6832b0; }
+#rainBtn { --tint: #d7f5ff; --edge: #75d2ed; color: #086688; }
+
+#powers button:not(#pickNext) {
+  background: linear-gradient(var(--tint), var(--tint)) left / 100% 100% no-repeat #fff;
+  box-shadow: inset 0 0 0 2px var(--edge), 0 3px 10px #ab612224;
+}
+
+#powers button:disabled { cursor: wait; }
+#powers button[data-active="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+.panel #powers { position: static; flex: 0 0 auto; justify-content: space-between; gap: 3px; }
+.panel #pickNext { margin-left: 0; font-size: 0; gap: 0; padding: 4px; }
+#powers button:enabled:active { transform: translateY(2px); }
+#powers svg { width: 21px; height: 21px; fill: none; stroke: currentColor; }
+#magnetBtn svg { transform: rotate(35deg); }
+
+@container (max-width: 290px) {
+  #powers span { display: none; }
+  #powers button { min-width: 44px; padding: 4px 7px; }
 }
 
 #pickIcon { width: 32px; height: 32px; }
