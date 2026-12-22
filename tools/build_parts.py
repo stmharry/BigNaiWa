@@ -12,7 +12,7 @@
   · 撞墙     = 每个小圆各自贴墙，推力作用在刚体中心上
 这样既严格贴着图片轮廓，又完全保留了原来 PBD 求解器的稳定性。
 
-用法： python tools/build_parts.py [--grid 5] [--min-fill 0.30] [--max-parts 9]
+用法： python tools/build_parts.py [--grid 0] [--min-fill 0.30] [--max-parts 16]
 输出： assets/fruits/parts.js  + 控制台贴合度报表（IoU）
 """
 import argparse
@@ -22,9 +22,9 @@ import os
 import numpy as np
 from PIL import Image
 
+from normalize_assets import TIERS
+
 OUT = os.path.join("v1", "assets", "fruits")
-TIERS = ["grape", "cherry", "orange", "lemon", "kiwi",
-         "tomato", "peach", "pineapple", "coconut", "halfmelon", "watermelon"]
 
 CANVAS = 512
 FILL = 0.92                      # 与 normalize_assets.py 保持一致
@@ -214,16 +214,16 @@ def build(i, grid, min_fill, max_parts):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--grid", type=int, default=5)
+    ap.add_argument("--grid", type=int, default=0)
     ap.add_argument("--min-fill", type=float, default=0.30)
-    ap.add_argument("--max-parts", type=int, default=9)
+    ap.add_argument("--max-parts", type=int, default=16)
     ap.add_argument("--preview", action="store_true", help="导出贴合度对照图 _parts_preview.png")
     args = ap.parse_args()
 
     data = []
     print("网格 %dx%d  最小填充 %.2f  最多 %d 个圆\n" % (args.grid, args.grid, args.min_fill, args.max_parts))
     print("%-4s %-11s %5s %7s %7s %7s   %s" % ("tier", "name", "circles", "IoU", "覆盖率", "超出率", "rb"))
-    for i in range(1, 12):
+    for i in range(1, len(TIERS) + 1):
         r = build(i, args.grid, args.min_fill, args.max_parts)
         data.append({"parts": r["parts"], "rb": r["rb"]})
         print("%-4d %-11s %5d %7.3f %6.1f%% %6.1f%%   %.3f"
@@ -245,7 +245,7 @@ def main():
 def make_preview(data, cell=150):
     from PIL import ImageDraw
     sheet = Image.new("RGB", (cell * 6, cell * 2 * 2 + 20), (255, 255, 255))
-    for i in range(1, 12):
+    for i in range(1, len(TIERS) + 1):
         im = Image.open(find_sprite(i)).convert("RGBA")
         alpha = np.asarray(im)[:, :, 3]
         mask = alpha > 128

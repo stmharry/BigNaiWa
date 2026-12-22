@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-把 src/ 里 1..11 的原始图统一成游戏用的素材：
+把 src/ 里 1..12 的原始图统一成游戏用的素材：
   · 统一尺寸 512x512、统一 PNG(RGBA)、透明背景
   · 主体按“最长边 = 92% 画布”等比缩放并居中
   · 自动抠底：从四边向内区域生长 + 饱和度/亮度闸门（浅底防漏、深底反向）
@@ -25,7 +25,7 @@ FILL = 0.92           # 主体最长边占画布比例
 MAX_ITER = 4000
 
 TIERS = ["grape", "cherry", "orange", "lemon", "kiwi",
-         "tomato", "peach", "pineapple", "coconut", "halfmelon", "watermelon"]
+         "tomato", "peach", "pineapple", "coconut", "halfmelon", "watermelon", "naifen"]
 
 # 每张图的抠底参数：tol = 相邻像素色差阈值
 #   浅色背景 → 用饱和度闸门 sat_max（更高饱和度的像素不许当背景）
@@ -44,6 +44,7 @@ CFG = {
     9:  dict(tol=10, sat_max=0.10, val_min=246),
     10: dict(tol=10, sat_max=0.10),
     11: dict(tol=10, lum_min=0.62),
+    12: dict(tol=16, sat_max=0.13, val_min=228),
 }
 
 
@@ -262,7 +263,7 @@ def process(i):
 def main():
     os.makedirs(OUT, exist_ok=True)
     print("画布 %dx%d  主体占长边 %.0f%%\n" % (SIZE, SIZE, FILL * 100))
-    colors = [process(i) for i in range(1, 12)]
+    colors = [process(i) for i in range(1, len(TIERS) + 1)]
     print("\n各级主体平均色（可写进 FRUITS 的 c1/c2，用于粒子和飘分文字）:")
     for i, c in enumerate(colors):
         print("  tier %2d  %-10s %s" % (i, TIERS[i], c))

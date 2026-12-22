@@ -27,11 +27,10 @@
   const REST_SPEED = 140;    // 线上方且速度低于它才算“卡住”（被弹飞路过的不算）
   const REST_SPEED2 = REST_SPEED * REST_SPEED;
 
-  const MAX_TIER  = 10;      // 最大那只（神奶蛙）的索引
-  const MAX_BONUS = 500;     // 两只神奶蛙相撞的奖励分
+  const MAX_BONUS = 500;     // 两只奶粉相撞的奖励分
                              // （原来是 100 —— 合出全游戏最难的东西只给 100 分，太寒酸；
                              //  而且它同时清掉两块最大的水果、相当于救一条命，值这个价）
-  const MAX_MERGE_GIVES_REVIVE = true;  // 两只神奶蛙一起炸掉时，额外送一枚复活币
+  const MAX_MERGE_GIVES_REVIVE = true;  // 两只奶粉一起炸掉时，额外送一枚复活币
   const FREEZE_MS = 130;     // 清场时的定格，让这一下有重量
   const REVIVE_STEP = 2000;  // 每累计多少分，发一枚复活币
   const MERGE_PAD = 0.8;     // 合成判定的接触容差（px）
@@ -72,11 +71,14 @@
     { name: '半奶蛙', r: 108, c1: '#ff9d78', c2: '#c23a2c', line: 'rgba(120,24,16,.32)',
       file: 'assets/fruits/10-halfmelon.webp', pc1: '#ccab68', pc2: '#9c8047' },
     { name: '神奶蛙', r: 124, c1: '#7ce878', c2: '#1c8a33', line: 'rgba(12,70,24,.4)',
-      file: 'assets/fruits/11-watermelon.webp', pc1: '#eece9b', pc2: '#c0a271' }
+      file: 'assets/fruits/11-watermelon.webp', pc1: '#eece9b', pc2: '#c0a271' },
+    { name: '奶粉',   r: 138, c1: '#ffb8c8', c2: '#d4577d', line: 'rgba(150,40,84,.36)',
+      file: 'assets/fruits/12-naifen.webp',    pc1: '#ffb4cc', pc2: '#e35480' }
   ];
+  const MAX_TIER = FRUITS.length - 1;
 
   /* 合成出 tier 的得分（三角数） */
-  const MERGE_SCORE = [0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55];
+  const MERGE_SCORE = [0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66];
 
   /* 新水果的掉落权重（越小越常见） */
   const SPAWN_TIERS = [0, 1, 2, 3, 4];
@@ -700,7 +702,7 @@
       }
 
       if (tier >= MAX_TIER) {
-        /* 两只神奶蛙 → 一起炸掉，拿一大笔奖励分（外加一枚复活币）。
+        /* 两只奶粉 → 一起炸掉，拿一大笔奖励分（外加一枚复活币）。
            注意：它同时清掉了两块最大的水果，是后期唯一的泄压阀，不能取消。
            分数的飘字不用 addScore 那个普通的，下面单独给了「大字 +500」。 */
         addScore(MAX_BONUS);
@@ -710,7 +712,7 @@
         haptic(70);
         state.flash = 1.4;                    // 比普通合成更亮的全屏闪
         state.freeze = FREEZE_MS / 1000;      // 定格一下，让这一下有重量
-        state.floats.push({ x: mx, y: my - 74, text: '两个神奶蛙 💥', life: 1.6 });
+        state.floats.push({ x: mx, y: my - 74, text: '两个奶粉 💥', life: 1.6 });
         state.floats.push({ x: mx, y: my - 16, text: '+' + MAX_BONUS, life: 2.2, big: true });
         if (MAX_MERGE_GIVES_REVIVE) {
           state.revives++;
@@ -1043,7 +1045,7 @@
     c.fill();
 
     /* 半奶蛙 / 神奶蛙 的纹理 */
-    if (tier === MAX_TIER) {
+    if (f.name === '神奶蛙') {
       c.save();
       c.beginPath();
       c.arc(0, 0, r, 0, Math.PI * 2);
@@ -1056,7 +1058,7 @@
         c.stroke();
       }
       c.restore();
-    } else if (tier === MAX_TIER - 1) {
+    } else if (f.name === '半奶蛙') {
       c.save();
       c.beginPath();
       c.arc(0, 0, r, 0, Math.PI * 2);
@@ -1482,19 +1484,14 @@
     if (!shake.unlocked || state.over || picker.open || touchAiming) return;
     if (event && event.detail) event.currentTarget.blur();
     if (!choices.length) {
-      // 最后一格重新随机，只抽普通掉落池。
-      for (const [tier, fruit] of [...FRUITS, null].entries()) {
+      for (const [tier, fruit] of FRUITS.entries()) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        const icon = document.createElement(fruit ? 'img' : 'span');
-        if (fruit) {
-          icon.src = fruit.file;
-          icon.alt = '';
-        } else {
-          icon.textContent = '?';
-        }
-        btn.append(icon, fruit ? 'Lv. ' + (tier + 1) : '随机');
-        btn.addEventListener('click', () => choosePiece(fruit ? tier : null));
+        const icon = document.createElement('img');
+        icon.src = fruit.file;
+        icon.alt = '';
+        btn.append(icon, 'Lv. ' + (tier + 1) + (tier === MAX_TIER ? ' ' + fruit.name : ''));
+        btn.addEventListener('click', () => choosePiece(tier));
         choices.push(btn);
         pieces.append(btn);
       }
@@ -1509,6 +1506,7 @@
   }
   nextBtn.addEventListener('click', openPicker);
   pickNext.addEventListener('click', openPicker);
+  document.getElementById('pickRandom').addEventListener('click', () => choosePiece(null));
   pickCurrent.addEventListener('click', () => selectSlot('pending'));
   pickQueued.addEventListener('click', () => selectSlot('next'));
   document.getElementById('pickerClose').addEventListener('click', () => picker.close());

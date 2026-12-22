@@ -8,8 +8,8 @@
   这几秒里玩家看到的是程序化兜底水果（一堆卡通脸），观感像"图挂了"。
 
 怎么定尺寸：
-  页面里画的是 box = 2r / ASSET_FILL，最大一级 r=124 → box≈270px，
-  2 倍屏需要约 540px（所以最大那张保留 512）。
+  页面里画的是 box = 2r / ASSET_FILL，最大一级 r=138 → box≈300px，
+  2 倍屏需要约 600px（所以最大那张保留 512）。
   小的几级根本没用到 512，按同样的公式给它够用的尺寸就行。
 
 跑法：
@@ -46,15 +46,10 @@ def main():
 
     # 半径从 game.js 的 FRUITS 表里读，避免两边写死两套
     src_js = open(os.path.join(ROOT, "v1", "game.js"), encoding="utf-8").read()
-    radii = [int(m) for m in re.findall(r"r:\s*(\d+)", src_js)][:11]
-    if len(radii) != 11:
-        print("没从 game.js 里解析出 11 个半径，退出（拿到 %d 个）" % len(radii))
-        return
-
+    radii = [int(m) for m in re.findall(r"\bname:\s*'[^']+',\s*r:\s*(\d+)", src_js)]
     files = sorted(f for f in os.listdir(FRUIT_DIR) if f.endswith(".png"))
-    if len(files) != 11:
-        print("assets/fruits 里不是 11 张 PNG，退出（拿到 %d 张）" % len(files))
-        return
+    if not radii or len(radii) != len(files):
+        raise ValueError("游戏等级数与 PNG 数量不符")
 
     before = sum(os.path.getsize(os.path.join(FRUIT_DIR, f)) for f in files)
     after = 0

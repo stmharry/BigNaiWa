@@ -6,7 +6,7 @@
 用途：贴图还在加载（或者干脆失败了）的时候，别让玩家看到程序化兜底的卡通脸，
       而是画一张极模糊的同形状缩略图 —— 观感是「图正在慢慢变清晰」，不是「图挂了」。
 
-做法：把 11 张贴图各缩到 32x32、再高斯模糊一次，横向拼成一张长条，
+做法：把所有贴图各缩到 32x32、再高斯模糊一次，横向拼成一张长条，
       整个长条编码成 WebP 后以 data URL 内联进 JS。
       —— 内联是为了**零额外请求**：占位图必须立刻能画出来，等网络就失去意义了。
 
@@ -31,8 +31,8 @@ QUALITY = 55        # 占位图不需要画质；实测 40~72 体积只差几百
 def main():
     src_js = open(os.path.join(ROOT, "v1", "game.js"), encoding="utf-8").read()
     files = re.findall(r"file:\s*'assets/fruits/([^']+)'", src_js)
-    if len(files) != 11:
-        print("从 game.js 里解析出 %d 个贴图，预期 11 个，退出" % len(files))
+    if len(files) != 12:
+        print("从 game.js 里解析出 %d 个贴图，预期 12 个，退出" % len(files))
         return
 
     sheet = Image.new("RGBA", (CELL * len(files), CELL), (0, 0, 0, 0))

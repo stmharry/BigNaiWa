@@ -45,7 +45,7 @@ function makeEl(id) {
 const els = {};
 ['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score',
  'powers', 'magnetBtn', 'rainBtn',
- 'picker', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest',
+ 'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest',
  'next', 'chain', 'soundBtn', 'resetBtn', 'restartBtn'].forEach(id => els[id] = makeEl(id));
 
 const rafQueue = [];
@@ -76,7 +76,7 @@ vm.runInContext(fs.readFileSync(path.join(root, 'v1', 'assets', 'fruits', 'parts
                 sandbox, { filename: 'parts.js' });
 vm.runInContext(fs.readFileSync(path.join(root, 'v1', 'game.js'), 'utf8'), sandbox, { filename: 'game.js' });
 
-const H = 700, W = 420, WALL = 10, R = [17, 23, 31, 39, 48, 58, 69, 81, 94, 108, 124];
+const H = 700, W = 420, WALL = 10, R = [17, 23, 31, 39, 48, 58, 69, 81, 94, 108, 124, 138];
 const S = sandbox.__DNW__.state;
 const U = sandbox.__DNW__;
 const step = sandbox.__DNW__.stepPhysics;
