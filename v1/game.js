@@ -527,7 +527,7 @@
     b.sqA = Math.atan2(ny, nx);
   }
 
-  /* 连点分数五次，解锁本局的摇一摇和自由选果。 */
+  /* 连点分数五次，解锁本局的摇一摇和选择角色。 */
   const SHAKE_TIME = 0.65;
   const SETTLE_TIME = 1;
   const RECHARGE = 2.4;
@@ -1388,7 +1388,7 @@
         } else {
           icon.textContent = '?';
         }
-        btn.append(icon, fruit ? fruit.name : '随机');
+        btn.append(icon, fruit ? 'Lv. ' + (tier + 1) : '随机');
         btn.addEventListener('click', () => choosePiece(fruit ? tier : null));
         choices.push(btn);
         pieces.append(btn);
@@ -1418,7 +1418,7 @@
       shake.unlocked = true;
       overlayEl.classList.add('assisted');
       state.floats.push({ x: W / 2, y: 290, text: '自由模式！', life: 0.9, big: true });
-      state.floats.push({ x: W / 2, y: 348, text: '点分数摇一摇 · 点下一个选果', life: 1.9 });
+      state.floats.push({ x: W / 2, y: 348, text: '点分数摇一摇 · 点下一个换角色', life: 1.9 });
       state.floats.push({ x: W / 2, y: 379, text: '本局不计排名', life: 1.9 });
       Sound.bonus();
     }
