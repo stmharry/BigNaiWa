@@ -43,7 +43,7 @@ function makeEl(id) {
   return el;
 }
 const els = {};
-['game', 'stage', 'overlay', 'shopDialog', 'skillDialog', 'activeCount', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
+['game', 'stage', 'overlay', 'finishDialog', 'finishScore', 'finishCancel', 'finishConfirm', 'shopDialog', 'skillDialog', 'activeCount', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
  'shakeBtn', 'netBtn', 'swapBtn', 'score',
  'powers', 'magnetBtn', 'rainBtn', 'modes', 'godBtn', 'autoRainBtn',
  'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest',
@@ -196,6 +196,20 @@ for (let i = 0; i < S.balls.length; i++) {
   }
 }
 check('静止后无互相穿透（形状碰撞生效）', deepest < 2.5, '最深穿透 = ' + deepest.toFixed(2) + 'px');
+
+/* Newly merged pieces must fit immediately, including their cached parts. */
+let escapedMerge = '';
+for (let tier = 0; tier < 10; tier++) {
+  for (const side of [0, W]) {
+    clear();
+    const x = side === 0 ? WALL + R[tier] : W - WALL - R[tier];
+    S.balls.push(ball(x, tier, 400), ball(x, tier, 405));
+    step(DT);
+    if (!escapedMerge) escapedMerge = S.balls.length === 1 ? outOfBounds(S.balls[0], 0) : '未合成';
+  }
+}
+check('贴墙合成后立即同步新角色碰撞体', !escapedMerge, escapedMerge);
+U.reset();
 
 /* ---- 4. 真实投放 60 次：走完整的 update/渲染循环 ---- */
 console.log('[4] 自动投放 60 次');

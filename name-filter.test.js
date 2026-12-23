@@ -79,7 +79,7 @@ const sandbox = {
     removeItem: (k) => { delete mem[k]; }
   },
   fetch: fakeFetch,
-  URLSearchParams, setTimeout, clearTimeout, console
+  URLSearchParams, AbortController, setTimeout, clearTimeout, console
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
@@ -197,6 +197,21 @@ function boardNames() {
   const writes = calls.filter(c => c.action === 'update');
   ok(writes.length === 2 && writes[0].tag !== writes[1].tag, '两局各提交一次，成功后不能重复提交');
   ok(msg().includes('63 分'), '迟到的回执不会覆盖当前成绩');
+
+  console.log('\n[7] 挂起的请求自动超时，手动重试沿用原记录');
+  const hanging = [];
+  sandbox.setTimeout = callback => setTimeout(callback, 0);
+  sandbox.fetch = (url, opts) => new Promise((resolve, reject) => {
+    hanging.push(opts.body.get('tag'));
+    opts.signal.addEventListener('abort', () => reject(new Error('aborted')));
+  });
+  await Board.onGameOver(95);
+  ok(hanging.length === 2 && hanging[0] === hanging[1], '超时后自动重试一次，记录标识不变');
+  ok(!els.submitBtn.hidden && msg().includes('超时'), '提示超时并允许重试');
+  sandbox.fetch = fakeFetch;
+  sandbox.setTimeout = setTimeout;
+  await els.submitBtn._h.click();
+  ok(store.has(hanging[0]) && msg().includes('95 分'), '手动重试成功，沿用原记录');
 
   console.log('\n============================');
   console.log(pass + ' 通过 / ' + fail + ' 失败');

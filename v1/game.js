@@ -110,6 +110,7 @@
   const shakeBtn = document.getElementById('shakeBtn');
   const skillDialog = document.getElementById('skillDialog');
   const activeCount = document.getElementById('activeCount');
+  const finishDialog = document.getElementById('finishDialog');
   const boardModal = document.getElementById('boardModal');
   const helpDialog = document.getElementById('helpDialog');
   const shopDialog = document.getElementById('shopDialog');
@@ -194,7 +195,7 @@
       if (this.muted) return;
       const c = this.ensure();
       if (!c) return;
-      if (c.state === 'suspended') c.resume();
+      if (c.state === 'suspended' || c.state === 'interrupted') c.resume().catch(() => {});
       const t = c.currentTime;
       const osc = c.createOscillator();
       const gain = c.createGain();
@@ -272,6 +273,7 @@
     autoRain: false,
     cameraTop: 0,
     over: false,
+    settled: false,
     flash: 0,
     revives: 0,        // 本局还剩几枚复活币（重开清零）
     reviveGiven: 0,    // 本局已经发放过几次（用来判断跨过新的 2000 分）
@@ -361,6 +363,23 @@
     if (target === 0 && limit === 0 && state.cameraTop > -0.5) state.cameraTop = 0;
   }
 
+  function clampToBoard(b, ceiling) {
+    let pushL = 0, pushR = 0, pushFloor = 0, pushCeil = 0;
+    for (let k = 0; k < b.parts.length; k++) {
+      const x = b.wx[k], y = b.wy[k], rr = b.ws[k];
+      const l = WALL - (x - rr);         if (l > pushL) pushL = l;
+      const rgt = (x + rr) - (W - WALL); if (rgt > pushR) pushR = rgt;
+      const dn = (y + rr) - (H - WALL);  if (dn > pushFloor) pushFloor = dn;
+      const up = ceiling - (y - rr);      if (up > pushCeil) pushCeil = up;
+    }
+    if (pushL || pushR || pushFloor || pushCeil) {
+      b.x += pushL - pushR;
+      b.y += pushCeil - pushFloor;
+      b.contacts++;
+      syncParts(b);
+    }
+  }
+
   function stepPhysics(dt) {
     // 退出无敌模式时先保留高塔，交回原来的越线计时，避免把角色硬挤回棋盘。
     const ceiling = state.cameraTop;
@@ -426,8 +445,9 @@
 
           /* 包围圆粗筛 */
           const cdx = b.x - a.x, cdy = b.y - a.y;
-          const rbSum = a.rb + b.rb;
-          if (cdx * cdx + cdy * cdy >= rbSum * rbSum) continue;
+          const pad = it === 0 && a.tier === b.tier ? MERGE_PAD : 0;
+          const rbSum = a.rb + b.rb + pad;
+          if (cdx * cdx + cdy * cdy > rbSum * rbSum) continue;
 
           const pa = a.parts.length, pb = b.parts.length;
           const brb = b.rb, arb = a.rb;
@@ -437,15 +457,15 @@
             const ax = a.wx[m], ay = a.wy[m], ar = a.ws[m];
             /* 小圆离对方中心太远就整组跳过 */
             const ddx = b.x - ax, ddy = b.y - ay;
-            const far = brb + ar;
-            if (ddx * ddx + ddy * ddy >= far * far) continue;
+            const far = brb + ar + pad;
+            if (ddx * ddx + ddy * ddy > far * far) continue;
 
             for (let k = 0; k < pb; k++) {
               const bx = b.wx[k], by = b.wy[k], br = b.ws[k];
               const dx = bx - ax, dy = by - ay;
               const sum = ar + br;
               const d2 = dx * dx + dy * dy;
-              if (d2 >= sum * sum) continue;
+              if (d2 > (sum + pad) * (sum + pad)) continue;
               const d = Math.sqrt(d2);
               const gap = d - sum;
               if (gap < minGap) {
@@ -456,7 +476,7 @@
             }
           }
 
-          if (minGap > MERGE_PAD || minGap === 1e9) continue;
+          if (minGap > pad) continue;
 
           if (a.tier === b.tier && it === 0) {
             a.dead = true;
@@ -488,20 +508,7 @@
     for (let i = 0; i < balls.length; i++) {
       const b = balls[i];
       if (b.dead) continue;
-      let pushL = 0, pushR = 0, pushFloor = 0, pushCeil = 0;
-      for (let k = 0; k < b.parts.length; k++) {
-        const x = b.wx[k], y = b.wy[k], rr = b.ws[k];
-        const l = WALL - (x - rr);         if (l > pushL) pushL = l;
-        const rgt = (x + rr) - (W - WALL); if (rgt > pushR) pushR = rgt;
-        const dn = (y + rr) - (H - WALL);  if (dn > pushFloor) pushFloor = dn;
-        const up = ceiling - (y - rr);      if (up > pushCeil) pushCeil = up;
-      }
-      if (pushL || pushR || pushFloor || pushCeil) {
-        b.x += pushL - pushR;
-        b.y += pushCeil - pushFloor;
-        b.contacts++;
-        syncParts(b);
-      }
+      clampToBoard(b, ceiling);
     }
 
     /* --- 由位置差反推速度（PBD）+ 摩擦 + 滚动 --- */
@@ -595,7 +602,7 @@
   let rainLane = 0;
 
   function pauseOpen() {
-    return picker.open || shopDialog.open || skillDialog.open || helpDialog.open || boardModal?.classList.contains('show');
+    return finishDialog.open || picker.open || shopDialog.open || skillDialog.open || helpDialog.open || boardModal?.classList.contains('show');
   }
 
   function canUse(key) {
@@ -688,7 +695,6 @@
     if (!comboActive()) shake.combo = 0;
     power.remaining = power.cooldown;
     paintPower(power);
-    for (const b of state.balls) b.overTime = 0;
     if (power === rain) {
       hint.hidden = true;
       rain.wave = 0;
@@ -793,7 +799,6 @@
       const lift = Math.sqrt(24 / b.r);
       b.vy = -rand(510, 720) * lift;
       b.vx = rand(-300, 300) * lift;
-      b.overTime = 0;
     }
     Sound.tone(125, 45, 0.32, 0.14, 'triangle');
     haptic([26, 60, 18]);
@@ -848,8 +853,7 @@
         const nt = tier + 1;
         const nb = makeBall(mx, my, nt, (a.vx + b.vx) * 0.5, (a.vy + b.vy) * 0.5 - 60);
         /* 贴着墙合成时，新水果更大，先夹回场地内，避免瞬间穿墙 */
-        nb.x = clamp(nb.x, WALL + nb.r, W - WALL - nb.r);
-        nb.y = Math.min(nb.y, H - WALL - nb.r);
+        clampToBoard(nb, state.cameraTop);
         nb.px = nb.x;
         nb.py = nb.y;
         nb.landed = true;
@@ -993,6 +997,21 @@
     return state.cameraTop + dropOffset(tier);
   }
 
+  // Only reject actual silhouette intersections. The bounding circles of
+  // irregular characters can overlap even when there is room to drop.
+  function blocksDrop(ball, other) {
+    if (other.dead || Math.hypot(ball.x - other.x, ball.y - other.y) >= ball.rb + other.rb) return false;
+    syncParts(other);
+    for (let i = 0; i < ball.parts.length; i++) {
+      for (let j = 0; j < other.parts.length; j++) {
+        const dx = ball.wx[i] - other.wx[j], dy = ball.wy[i] - other.wy[j];
+        const distance = ball.ws[i] + other.ws[j];
+        if (dx * dx + dy * dy < distance * distance) return true;
+      }
+    }
+    return false;
+  }
+
   function tryDrop() {
     if (state.over || pauseOpen() || !state.ready) return;
     const tier = state.pending;
@@ -1000,6 +1019,10 @@
     const x = clamp(state.aimX, lo, hi);
 
     const ball = makeBall(x, dropY(tier), tier, 0, 130);
+    if (state.balls.some(other => blocksDrop(ball, other))) {
+      announcePower('这里放不下，换个位置试试');
+      return;
+    }
     state.balls.push(ball);
     hint.hidden = true;
     state.roundCoins += shop.earn('tap');
@@ -1018,6 +1041,9 @@
    * ------------------------------------------------------- */
 
   function checkGameOver(dt) {
+    // Skills pause the danger clock. A piece that actually falls back
+    // below the line still recovers while the skill is running.
+    const protectedNow = active(magnet) || active(rain) || active(shake);
     let danger = false;
     for (let i = 0; i < state.balls.length; i++) {
       const b = state.balls[i];
@@ -1026,6 +1052,7 @@
 
       if (top < DANGER_Y) {
         danger = true;                     // 只要线上方有东西，虚线就闪红
+        if (protectedNow) continue;
         /* 只有「卡在线上方且基本停住」才计时：
            被弹起来、正在飞过线的不算，免得误判 */
         if (b.vx * b.vx + b.vy * b.vy < REST_SPEED2) {
@@ -1045,6 +1072,8 @@
 
   /* 正式结算：弹结算窗 + 把成绩交给排行榜 */
   function settle() {
+    if (!state.over || state.settled) return;
+    state.settled = true;
     if (revivePromptEl) revivePromptEl.hidden = true;
     if (overPanelEl) overPanelEl.hidden = false;
     if (overlayEl) overlayEl.classList.add('show');
@@ -1063,57 +1092,45 @@
     if (overlayEl) overlayEl.classList.add('show');
   }
 
+  function clearDanger() {
+    state.balls = state.balls.filter(b => !b.dead && (!b.landed || b.y - b.r >= DANGER_Y + 6));
+    for (const b of state.balls) b.overTime = 0;
+    state.danger = false;
+  }
+
   function gameOver() {
-    if (state.godMode) return;
+    if (state.over || state.godMode) return;
     if (state.net && state.savesUsed < shop.value('net')) {
       assist();
       state.savesUsed++;
       state.net = state.savesUsed < shop.value('net');
-      state.balls = state.balls.filter(b => b.y - b.r >= DANGER_Y + 6);
-      for (const b of state.balls) b.overTime = 0;
-      state.danger = false;
+      clearDanger();
       state.flash = 0.6;
       state.floats.push({ x: W / 2, y: 240, hud: true, life: 1, big: true, text: '救援成功！' });
       paintModes();
       Sound.bonus();
       return;
     }
-    state.autoRain = false;
+    endRound(true);
+  }
+
+  function endRound(allowRevive) {
+    state.godMode = state.autoRain = false;
     state.over = true;
     paintModes();
     finalScoreEl.textContent = state.score;
     document.getElementById('roundCoins').textContent = state.roundCoins.toLocaleString('zh-CN');
     finalBestEl.textContent = state.best;
     Sound.over();
-    if (state.revives > 0) { askRevive(); return; }
+    if (allowRevive && state.revives > 0) { askRevive(); return; }
     settle();
   }
 
-  /* 复活：消除最顶上那颗，再把仍压在警戒线以上的清掉（只清一颗的话会立刻再输），
-     然后接着玩。返回 false 表示当前不能复活。 */
   function revive() {
-    if (!state.over || state.revives <= 0) return false;
-
-    /* 1) 找最顶上的：按「上边缘」比，最小的最靠上 */
-    let top = -1;
-    let topEdge = Infinity;
-    for (let i = 0; i < state.balls.length; i++) {
-      const b = state.balls[i];
-      if (b.dead) continue;
-      const edge = b.y - b.r;
-      if (edge < topEdge) { topEdge = edge; top = i; }
-    }
-    if (top >= 0) state.balls.splice(top, 1);
-
-    /* 2) 还压在警戒线以上的，一并清掉 */
-    state.balls = state.balls.filter((b) => !b.dead && (b.y - b.r) >= DANGER_Y + 6);
-
-    /* 越线计时清零，给玩家一个反应窗口 */
-    for (let i = 0; i < state.balls.length; i++) state.balls[i].overTime = 0;
-
+    if (!state.over || state.settled || state.revives <= 0) return false;
+    clearDanger();
     state.revives--;
     state.over = false;
-    state.danger = false;
     state.ready = true;
     state.cooldown = 0;
     paintModes();
@@ -1125,7 +1142,17 @@
     return true;
   }
 
+  function requestRestart() {
+    if (pauseOpen()) return;
+    if (!state.score || state.settled) { reset(); return; }
+    touchAiming = false;
+    document.getElementById('finishScore').textContent = state.score;
+    finishDialog.showModal();
+  }
+
   function reset() {
+    if (finishDialog.open) finishDialog.close();
+    state.settled = false;
     touchAiming = false;
     state.balls.length = 0;
     state.particles.length = 0;
@@ -1481,6 +1508,7 @@
 
   /* 面板中的“下一个” */
   function drawNext() {
+    moveAim(state.aimX);
     const w = nextCanvas.width;
     const h = nextCanvas.height;
     nextCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1561,9 +1589,7 @@
     for (let s = 0; s < SUBSTEPS; s++) stepPhysics(sub);
 
     if (state.godMode || state.cameraTop < 0) fitPile(dt);
-    if (!state.godMode && !active(magnet) && !active(rain) && !active(shake)) {
-      checkGameOver(dt);
-    }
+    if (!state.godMode) checkGameOver(dt);
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.2);
   }
 
@@ -1612,6 +1638,7 @@
 
   stage.addEventListener('pointerdown', (e) => {
     if (state.over || pauseOpen() || e.isPrimary === false) return;
+    if (e.pointerType === 'mouse' && e.button != null && e.button !== 0) return;
     Sound.ensure();
     moveAim(pointerToX(e.clientX));
     if (e.pointerType === 'touch') {
@@ -1723,16 +1750,16 @@
     }
 
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-      state.aimX = clamp(state.aimX - 14, WALL, W);
+      moveAim(state.aimX - 14);
       e.preventDefault();
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-      state.aimX = clamp(state.aimX + 14, WALL, W);
+      moveAim(state.aimX + 14);
       e.preventDefault();
     } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowDown') {
       /* 空格/回车只在局内投放；结束后不再用它们重开（免得手快连着开新局） */
       if (!state.over) { tryDrop(); e.preventDefault(); }
     } else if (e.code === 'KeyR') {
-      reset();
+      if (!e.repeat) requestRestart();
       e.preventDefault();
     }
   });
@@ -1750,7 +1777,19 @@
     if (!Sound.muted) Sound.merge(1);
   });
 
-  resetBtn.addEventListener('click', reset);
+  // Pointer clicks should hand Space back to the board. Keyboard users
+  // retain focus and can still activate controls with Space and Enter.
+  document.addEventListener('click', event => {
+    if (event.detail > 0) event.target.closest?.('button')?.blur();
+  }, true);
+  document.getElementById('finishCancel').addEventListener('click', () => finishDialog.close());
+  document.getElementById('finishConfirm').addEventListener('click', () => {
+    if (!finishDialog.open) return;
+    finishDialog.close();
+    if (state.over) settle();
+    else endRound(false);
+  });
+  resetBtn.addEventListener('click', requestRestart);
   restartBtn.addEventListener('click', reset);
 
   /* ---------------------------------------------------------

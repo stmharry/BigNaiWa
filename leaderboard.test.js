@@ -68,7 +68,7 @@ const sandbox = {
     removeItem: (k) => { delete mem[k]; }
   },
   fetch: fakeFetch,
-  URLSearchParams, setTimeout, clearTimeout, console
+  URLSearchParams, AbortController, setTimeout, clearTimeout, console
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);

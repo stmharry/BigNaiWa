@@ -46,7 +46,7 @@ function makeEl(id) {
 }
 
 const els = {};
-['game', 'stage', 'overlay', 'shopDialog', 'skillDialog', 'activeCount', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
+['game', 'stage', 'overlay', 'finishDialog', 'finishScore', 'finishCancel', 'finishConfirm', 'shopDialog', 'skillDialog', 'activeCount', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
  'shakeBtn', 'netBtn', 'swapBtn', 'score',
  'powers', 'magnetBtn', 'rainBtn', 'modes', 'godBtn', 'autoRainBtn',
  'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest', 'next', 'chain',
@@ -496,6 +496,87 @@ try {
   eq(s.next, 0, '后续正常补位');
 } finally {
   Math.random = random;
+}
+
+console.log('\n[L] 输入、手动结算与安全投放');
+const keydown = code => winListeners.keydown({ code, preventDefault() {} });
+G.reset();
+const beforeFinish = gameOverCalls;
+hotkey('KeyG');
+G.addScore(9000);
+keydown('KeyR');
+ok(els.finishDialog.open && s.score === 9000 && !s.over, 'R 暂停并确认结算');
+els.finishCancel.click();
+ok(!els.finishDialog.open && s.godMode && s.score === 9000, '取消后保留无敌模式和分数');
+els.resetBtn.click();
+els.finishConfirm.click();
+G.settle();
+ok(s.over && !s.godMode && gameOverCalls === beforeFinish + 1 && submittedScore === 9000, '无敌局只提交一次');
+eq(G.revive(), false, '结算后不可使用复活币再次提交');
+keydown('KeyR');
+ok(s.score === 0 && gameOverCalls === beforeFinish + 1, '已结算后 R 重开不重复提交');
+G.reset();
+G.addScore(2500);
+G.gameOver();
+keydown('KeyR');
+els.finishConfirm.click();
+ok(s.over && submittedScore === 2500 && gameOverCalls === beforeFinish + 2, '复活提示期间也可确认结算');
+
+G.reset();
+for (const button of [1,2]) els.stage._h.pointerdown({ pointerType:'mouse', button, clientX:210 });
+eq(s.balls.length, 0, '鼠标中键和右键不能投放');
+G.reset();
+s.pending = 10;
+for (let i = 0; i < 30; i++) keydown('ArrowRight');
+const edge = s.aimX;
+keydown('ArrowLeft');
+ok(Math.abs(edge - (409.5 - G.FRUITS[10].r * G.shapeOf(10).rb)) < 0.01 && s.aimX === edge - 14, '大角色到达墙边后立即能反向移动');
+
+G.reset();
+s.pending = 10;
+const obstruction = G.makeBall(210, 156 + G.FRUITS[7].r, 7);
+obstruction.landed = true;
+s.balls = [obstruction];
+const wallet = shop.coins;
+G.tryDrop();
+ok(s.balls.length === 1 && s.ready && s.pending === 10 && wallet === shop.coins, '顶部被挡住时不重叠投放、不扣队列、不发奖励');
+s.balls = [];
+G.tryDrop();
+eq(s.balls.length, 1, '空位恢复后可以正常投放');
+
+for (const net of [true,false]) {
+  G.reset();
+  if (net) els.netBtn.click();
+  else G.addScore(2000);
+  const falling = G.makeBall(80, 62, 0, 0, 130);
+  s.balls = [falling, ball(110), ball(600)];
+  G.gameOver();
+  if (!net) G.revive();
+  ok(!s.over && s.balls.includes(falling) && s.balls.length === 2, (net ? '救援网' : '复活') + '保留刚投下的角色');
+}
+
+// Isolate the contact tolerance with one circular part per test piece.
+for (const gap of [0.1, 0.79, 0.9]) {
+  G.reset();
+  const pair = [100, 134 + gap].map(x => G.makeBall(x, 400, 0));
+  for (const b of pair) { b.parts = [[0, 0, 1]]; b.rb = b.r; }
+  s.balls = pair;
+  G.stepPhysics(1 / 180);
+  eq(s.balls.length, gap < 0.8 ? 1 : 2, '同级合成间隙 ' + gap);
+}
+
+for (const button of ['shakeBtn', 'magnetBtn', 'rainBtn']) {
+  G.reset();
+  const stuck = G.makeBall(210, 90, 0);
+  stuck.landed = true;
+  stuck.overTime = 1.2;
+  s.balls = [stuck];
+  els[button].click();
+  advance(1);
+  eq(stuck.overTime, 1.2, button + ' 暂停越线计时，不清空');
+  stuck.y = 400;
+  advance(1);
+  ok(stuck.overTime < 1.2, '返回安全区后计时恢复');
 }
 
 console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');

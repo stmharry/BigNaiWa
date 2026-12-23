@@ -54,18 +54,23 @@
     body.set('secret', SECRET);
     for (const k in params) body.set(k, params[k]);
 
-    const once = () => fetch(API, { method: 'POST', body: body }).then((res) => {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.text();
-    }).then((text) => {
-      const s = (text || '').trim();
-      if (!s) return {};
+    async function once() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
       try {
-        return JSON.parse(s);
-      } catch (e) {
-        throw new Error('服务器返回看不懂：' + s.slice(0, 60));
+        const res = await fetch(API, { method: 'POST', body, signal: controller.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = (await res.text()).trim();
+        if (!text) return {};
+        try { return JSON.parse(text); }
+        catch { throw new Error('服务器返回看不懂：' + text.slice(0, 60)); }
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error('连接超时，请重试');
+        throw error;
+      } finally {
+        clearTimeout(timeout);
       }
-    });
+    }
 
     /* 这个免费接口时不时抽风返 502，歇一下重试一次再算失败 */
     return once().catch((err) => new Promise((r) => setTimeout(r, 700)).then(once).catch(() => {

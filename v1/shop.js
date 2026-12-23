@@ -109,7 +109,7 @@
     filter('all');
     const row = rows[key];
     row.scrollIntoView({ block: 'nearest' });
-    row.focus({ preventScroll: true });
+    $('goods').focus({ preventScroll: true });
     if (!reducedMotion.matches) row.animate?.([{ background: '#ffe393' }, { background: 'transparent' }], { duration: 1200 });
   }
 
@@ -151,7 +151,7 @@
     document.body.append($('toast'));
   });
   mobile.addEventListener('change', () => { if (dialog.open) dialog.close(); });
-  for (const modal of [dialog, skillDialog, $('helpDialog'), $('picker')]) {
+  for (const modal of [dialog, skillDialog, $('finishDialog'), $('helpDialog'), $('picker')]) {
     modal.addEventListener('click', e => {
       if (e.target !== modal) return;
       const r = modal.getBoundingClientRect();
