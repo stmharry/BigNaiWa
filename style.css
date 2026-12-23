@@ -317,8 +317,6 @@ dialog::backdrop{background:#35251869;backdrop-filter:blur(4px)}
 
 .round-coins {display:flex;align-items:center;justify-content:center;margin:0 auto 10px;color:#8b4e14;font-weight:700}
 .round-coins .symbol{margin-right:5px}
-.shake-note, .assisted #submitBox { display: none !important; }
-.assisted .shake-note { display: block !important; color: #a24d0b; font-size: 13px; margin: 0 0 12px; }
 
 @media (prefers-reduced-motion: no-preference) {
   #game.shaking { animation: shake .65s ease-out; }
