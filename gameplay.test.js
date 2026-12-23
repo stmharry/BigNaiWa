@@ -46,7 +46,7 @@ function makeEl(id) {
 }
 
 const els = {};
-['game', 'stage', 'overlay', 'shopDialog', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
+['game', 'stage', 'overlay', 'shopDialog', 'skillDialog', 'activeCount', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
  'shakeBtn', 'netBtn', 'swapBtn', 'score',
  'powers', 'magnetBtn', 'rainBtn', 'modes', 'godBtn', 'autoRainBtn',
  'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest', 'next', 'chain',

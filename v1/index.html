@@ -2,8 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#dff5ed">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#b7e7ee">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/32.png">
+<script defer src="pwa.js"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -62,13 +66,24 @@
           <span>点击 / 投放<strong id="tapRate">+1</strong></span>
           <span>自动收益<strong id="idleRate">0 / 秒</strong></span>
         </div>
+        <button id="openSkills" aria-haspopup="dialog" aria-controls="skillDialog">技能<i id="activeCount" hidden></i></button>
         <button id="openShop" aria-haspopup="dialog"><svg aria-hidden="true" class="symbol"><use href="#i-bag"/></svg>升级<i id="available" hidden></i></button>
       </section>
       <section class="results card">
         <div class="points"><span>本局得分</span><strong id="score" class="stat-value">0</strong><small id="roundStatus">普通局</small></div>
-        <div class="record"><svg aria-hidden="true" class="symbol"><use href="#i-trophy"/></svg>最高分 <strong id="best">0</strong></div>
+        <div class="record"><svg aria-hidden="true" class="symbol"><use href="#i-trophy"/></svg><span>最高分</span> <strong id="best" aria-label="最高分">0</strong></div>
         <button type="button" id="nextBtn" aria-haspopup="dialog" title="下一个角色"><canvas id="next" width="160" height="160"></canvas>下一个</button>
       </section>
+    <div id="powers" aria-label="技能栏">
+      <button type="button" id="shakeBtn" data-skill="shake" aria-keyshortcuts="S" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-shake"/></svg><span>摇一摇</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="swapBtn" data-skill="swap" aria-keyshortcuts="X" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-swap"/></svg><span>交换</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="magnetBtn" data-skill="magnet" aria-keyshortcuts="M" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-magnet"/></svg><span>磁铁</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="pickNext" data-skill="pick" aria-keyshortcuts="N" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-pick"/></svg><span>自选</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="rainBtn" data-skill="rain" aria-keyshortcuts="J" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-rain"/></svg><span>幸运雨</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="netBtn" data-skill="net" aria-keyshortcuts="B" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-net"/></svg><span>救援</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="autoRainBtn" data-skill="autoRain" aria-keyshortcuts="C" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-autoRain"/></svg><span>连续雨</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="godBtn" data-skill="godMode" aria-keyshortcuts="G" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-godMode"/></svg><span>无敌</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+    </div>
       <section class="evolution card">
         <h2>合成路线 <span>11 级</span></h2>
         <canvas id="chain" width="600" height="190" aria-label="角色合成顺序"></canvas>
@@ -135,18 +150,6 @@
       </div>
     </div>
   </section>
-
-
-    <div id="powers" aria-label="技能栏">
-      <button type="button" id="shakeBtn" data-skill="shake" aria-keyshortcuts="S" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-shake"/></svg><span>摇一摇</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-      <button type="button" id="swapBtn" data-skill="swap" aria-keyshortcuts="X" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-swap"/></svg><span>交换</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-      <button type="button" id="magnetBtn" data-skill="magnet" aria-keyshortcuts="M" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-magnet"/></svg><span>磁铁</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-      <button type="button" id="pickNext" data-skill="pick" aria-keyshortcuts="N" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-pick"/></svg><span>自选</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-      <button type="button" id="rainBtn" data-skill="rain" aria-keyshortcuts="J" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-rain"/></svg><span>幸运雨</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-      <button type="button" id="netBtn" data-skill="net" aria-keyshortcuts="B" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-net"/></svg><span>救援</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-      <button type="button" id="autoRainBtn" data-skill="autoRain" aria-keyshortcuts="C" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-autoRain"/></svg><span>连续雨</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-      <button type="button" id="godBtn" data-skill="godMode" aria-keyshortcuts="G" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-godMode"/></svg><span>无敌</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
-    </div>
     </div>
     <aside class="shop-slot">
       <section class="shop card" id="shop">
@@ -165,6 +168,10 @@
     </aside>
   </main>
 </div>
+<dialog id="skillDialog" aria-labelledby="skillsTitle">
+  <header class="modal-head"><h2 id="skillsTitle">技能</h2><button class="icon-btn" id="closeSkills" aria-label="关闭">✕</button></header>
+  <p>选择技能后继续游戏。点击带锁的技能可查看升级。</p>
+</dialog>
 <dialog id="shopDialog" aria-label="升级商店"></dialog>
 <dialog id="helpDialog" aria-labelledby="helpTitle">
   <header class="modal-head"><h2 id="helpTitle">怎么玩</h2><button class="icon-btn" id="helpClose" aria-label="关闭">✕</button></header>
@@ -173,8 +180,10 @@
   <h3>赚星币，升级工坊</h3>
   <p>点奶娃、投放、合成都能赚星币。每次合成赚取的星币等于本次得分乘以加成。连击火花奖励最多叠加 5 层。工坊可累积 4 小时离线收益。</p>
   <p>星币和升级保存在本浏览器，重开不会丢失。切换浏览器或清除站点数据会失去进度。</p>
+  <h3>安装到 iPhone</h3>
+  <p>在 Safari 中点分享，选择「添加到主屏幕」，打开「作为网页 App 打开」。首次联网加载后即可离线游玩，排行榜需要联网。</p>
   <h3>使用技能</h3>
-  <p>点击锁定的技能可查看售价。购买后点击技能栏使用。救援网开启后，越线会自动清除顶部角色。无敌模式会随堆叠缩放棋盘。</p>
+  <p>点击锁定的技能可查看售价。购买后在「技能」中使用。救援网开启后，越线会自动清除顶部角色。无敌模式会随堆叠缩放棋盘。</p>
   <p>普通局和技能局共用最高分和排行榜。对局结束时会自动提交昵称和正分成绩。</p>
   <p class="keys">S 摇一摇　X 交换　M 磁铁　N 自选<br>J 幸运雨　B 救援　C 连续雨　G 无敌<br>← → 瞄准　空格投放　R 重开</p>
 </dialog>
