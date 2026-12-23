@@ -84,7 +84,7 @@ h1 img{height:54px;width:54px;margin-right:6px;transform:rotate(-9deg);filter:dr
 .rates span+span {border-left:1px solid #ebcf94}
 .rates strong {display:block;color:var(--ink);font-size:17px;font-weight:850}
 #openShop,#closeShop,#openSkills{display:none}
-.results{display:grid;grid-template-columns:1fr 76px;align-items:center;padding:17px 18px;gap:8px}
+.results{container-type:inline-size;display:grid;grid-template-columns:1fr 76px;align-items:center;padding:17px 18px;gap:8px}
 .points {display:grid;grid-template-columns:auto 1fr;gap:4px 7px;align-items:center}
 .points strong{font-size:30px;line-height:1;grid-column:1/-1;grid-row:2;font-weight:900;color:#d95629;justify-self:start}
 #roundStatus {font-size:10px;color:#307361;background:#e0f1de;padding:2px 6px;border-radius:9px;justify-self:start}
@@ -162,7 +162,10 @@ progress::-moz-progress-bar {background:#efad36;border-radius:4px}
 #toast{position:fixed;bottom:calc(20px + var(--safe-b));left:50%;z-index:60;transform:translateX(-50%);background:#483124f5;color:white;border-radius:22px;padding:11px 19px;white-space:nowrap;max-width:98vw;pointer-events:none;font-size:13px;font-weight:650}
 #shopDialog{padding:0;background:transparent;border:0;width:min(420px,96vw);height:min(800px,90dvh);max-width:96vw;max-height:94dvh;border-radius:24px;overflow:hidden;color:inherit}
 dialog::backdrop{background:#35251869;backdrop-filter:blur(4px)}
-#helpDialog{width:min(420px,94vw);padding:22px;border:0;border-radius:24px;background:#fffcf3;color:inherit;max-height:86dvh}
+#finishDialog,#helpDialog{width:min(420px,94vw);padding:22px;border:0;border-radius:24px;background:#fffcf3;color:inherit;max-height:86dvh}
+#finishDialog{text-align:center}
+#finishDialog .dialog-score{margin:10px 0}
+#finishDialog .dialog-actions{margin-top:18px}
 #helpDialog h3{font-size:15px;margin:14px 0 4px}
 #helpDialog p{font-size:14px;color:#775843;line-height:1.7}
 #helpDialog .keys{margin-top:15px;border-radius:12px;padding:12px;background:#ffefcf;font-size:12px}
@@ -966,6 +969,21 @@ dialog::backdrop{background:#35251869;backdrop-filter:blur(4px)}
   #nextBtn,.shop-foot{display:none}
   #hint strong{font-size:13px}
   #hint span{font-size:10px}
+}
+/* Keep short scores legible and fit long runs in the phone's menu row. */
+@container (max-width:210px){
+  .points span{display:none}
+  .results:has(#best[data-long=true]) :is(.points,.record) strong{font-size:min(14px,7.1cqi)}
+}
+@media(max-height:525px) and (min-width:540px){
+  .overlay{position:fixed;z-index:12;padding:12px}
+  .dialog{max-width:620px;max-height:calc(var(--vh) - 28px);padding:14px}
+  #overPanel{display:grid;grid-template-columns:1fr 1.2fr;gap:6px 12px;align-items:center}
+  #overPanel>*{grid-column:1;margin:0}
+  #overPanel .dialog-emoji{font-size:32px}
+  #overPanel .submit-box{grid-column:2;grid-row:1/4}
+  #overPanel .dialog-actions{grid-column:2;grid-row:4/7}
+  #overPanel .round-coins{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}

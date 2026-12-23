@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/32.png">
-<script defer src="pwa.js?ver=ffe4eab"></script>
+<script defer src="pwa.js?ver=1a5b308"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,7 +16,7 @@
 <!-- ↓ Monetag 站点验证：把后台给的 meta 标签粘在下面这一行 ↓ -->
 
 <title>合成大奶娃</title>
-<link rel="stylesheet" href="style.css?ver=ffe4eab">
+<link rel="stylesheet" href="style.css?ver=1a5b308">
 </head>
 <body>
 
@@ -173,6 +173,15 @@
   <p>选择技能后继续游戏。点击带锁的技能可查看升级。</p>
 </dialog>
 <dialog id="shopDialog" aria-label="升级商店"></dialog>
+<dialog id="finishDialog" aria-labelledby="finishTitle">
+  <h2 id="finishTitle">结束本局？</h2>
+  <p class="dialog-score">本局得分 <strong id="finishScore">0</strong></p>
+  <p>结束后将提交成绩，保留蛙幣和升级。本局剩余的复活币会清零。</p>
+  <div class="dialog-actions">
+    <button class="btn" id="finishCancel" autofocus>返回游戏</button>
+    <button class="btn btn-primary" id="finishConfirm">结束并提交</button>
+  </div>
+</dialog>
 <dialog id="helpDialog" aria-labelledby="helpTitle">
   <header class="modal-head"><h2 id="helpTitle">怎么玩</h2><button class="icon-btn" id="helpClose" aria-label="关闭">✕</button></header>
   <h3>投放与合成</h3>
@@ -184,7 +193,7 @@
   <p>在 Safari 中点分享，选择「添加到主屏幕」，打开「作为网页 App 打开」。首次联网加载后即可离线游玩，排行榜需要联网。</p>
   <h3>使用技能</h3>
   <p>点击锁定的技能可查看售价。购买后在「技能」中使用。救援网开启后，越线会自动清除顶部角色。无敌模式会随堆叠缩放棋盘。</p>
-  <p>普通局和技能局共用最高分和排行榜。对局结束时会自动提交昵称和正分成绩。</p>
+  <p>普通局和技能局共用最高分和排行榜。对局结束时会自动提交昵称和正分成绩。点击重开或按 R 可提前结束并提交，无敌模式也适用。</p>
   <p class="keys">S 摇一摇　X 交换　M 磁铁　N 自选<br>J 幸运雨　B 救援　C 连续雨　G 无敌<br>← → 瞄准　空格投放　R 重开</p>
 </dialog>
 <div id="toast" role="status" hidden></div>
@@ -247,15 +256,15 @@
 </div>
 
 <!-- 碰撞形状数据（按贴图轮廓自动生成，由 tools/build_parts.py 产出） -->
-<script src="assets/fruits/parts.js?ver=ffe4eab"></script>
+<script src="assets/fruits/parts.js?ver=1a5b308"></script>
 <!-- 极模糊占位图（内联 data URL，由 tools/make_blur.py 产出）：贴图没到位时先画它 -->
-<script src="assets/fruits/blur.js?ver=ffe4eab"></script>
-<script src="progress.js?ver=ffe4eab"></script>
-<script src="game.js?ver=ffe4eab"></script>
-<script src="shop.js?ver=ffe4eab"></script>
+<script src="assets/fruits/blur.js?ver=1a5b308"></script>
+<script src="progress.js?ver=1a5b308"></script>
+<script src="game.js?ver=1a5b308"></script>
+<script src="shop.js?ver=1a5b308"></script>
 <!-- 排行榜 -->
-<script src="leaderboard.min.js?ver=ffe4eab"></script>
+<script src="leaderboard.min.js?ver=1a5b308"></script>
 <!-- 赞助作者 -->
-<script src="sponsor.js?ver=ffe4eab"></script>
+<script src="sponsor.js?ver=1a5b308"></script>
 </body>
 </html>

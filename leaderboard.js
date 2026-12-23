@@ -27,7 +27,6 @@
 
   const NAME_KEY = 'danaiwa.name';
   const DEFAULT_NAME = '默认用户';   // 没填昵称就用这个
-  const MUTE_MIN_GAP = 3000;        // 两次提交至少间隔 3 秒
   const MAX_SCORE = 99999999;       // 明显离谱的成绩直接不收
   const SCAN_PAGES = 2;             // 榜单只取最近 20 次提交，扫最新两页足够
   const WINDOW = 20;                // 「最近 N 次提交」这个窗口的大小
@@ -55,18 +54,23 @@
     body.set('secret', SECRET);
     for (const k in params) body.set(k, params[k]);
 
-    const once = () => fetch(API, { method: 'POST', body: body }).then((res) => {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.text();
-    }).then((text) => {
-      const s = (text || '').trim();
-      if (!s) return {};
+    async function once() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
       try {
-        return JSON.parse(s);
-      } catch (e) {
-        throw new Error('服务器返回看不懂：' + s.slice(0, 60));
+        const res = await fetch(API, { method: 'POST', body, signal: controller.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = (await res.text()).trim();
+        if (!text) return {};
+        try { return JSON.parse(text); }
+        catch { throw new Error('服务器返回看不懂：' + text.slice(0, 60)); }
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error('连接超时，请重试');
+        throw error;
+      } finally {
+        clearTimeout(timeout);
       }
-    });
+    }
 
     /* 这个免费接口时不时抽风返 502，歇一下重试一次再算失败 */
     return once().catch((err) => new Promise((r) => setTimeout(r, 700)).then(once).catch(() => {
@@ -74,8 +78,11 @@
     }));
   }
 
-  function addScore(name, score) {
-    const tag = PREFIX + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  function newTag() {
+    return PREFIX + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function addScore(name, score, tag = newTag()) {
     const value = JSON.stringify({ n: name, s: score, t: Date.now() });
     return post({ action: 'update', tag: tag, value: value });
   }
@@ -305,9 +312,8 @@
   const submitBtn = $('submitBtn');
   const submitBox = $('submitBox');
 
-  let lastSubmitAt = 0;
-  let submitting = false;
-  let pendingScore = 0;          // 本局分数（结算/重试用）
+  let currentRound;
+  let refreshId = 0;
 
   function setMsg(text, kind) {
     if (!msgEl) return;
@@ -339,14 +345,13 @@
     return i === 0 ? 'r1' : i === 1 ? 'r2' : i === 2 ? 'r3' : '';
   }
 
-  function renderBoard(rows, myScore) {
+  function renderBoard(rows, myTag) {
     if (!listEl) return;
     listEl.textContent = '';
     if (!rows.length) {
       boardMessage('最近还没有人提交，快去玩一局！');
       return;
     }
-    let marked = false;
     rows.forEach((row, i) => {
       const line = document.createElement('div');
       line.className = 'board-row ' + rankClass(i);
@@ -368,25 +373,22 @@
       line.appendChild(name);
       line.appendChild(score);
 
-      // 高亮自己刚提交的那一条（同分且还没标记过）
-      if (!marked && myScore != null && row.score === myScore) {
-        line.classList.add('is-mine');
-        marked = true;
-      }
+      if (row.tag === myTag) line.classList.add('is-mine');
       listEl.appendChild(line);
     });
   }
 
-  function refreshBoard(myScore) {
+  function refreshBoard(myTag) {
     /* 界面关掉的时候不拉榜单（省一次请求），但保留 Promise 语义，
        好让 pushScore 里的链路照常往下走 */
     if (!BOARD_UI_ENABLED) return Promise.resolve([]);
+    const id = ++refreshId;
     boardMessage('正在读取排行榜…');
     return fetchTop().then((rows) => {
-      renderBoard(rows, myScore);
+      if (id === refreshId) renderBoard(rows, myTag);
       return rows;
     }).catch((err) => {
-      boardMessage('读取失败：' + err.message + '（检查一下网络？）');
+      if (id === refreshId) boardMessage('读取失败：' + err.message + '（检查一下网络？）');
       throw err;
     });
   }
@@ -409,63 +411,39 @@
    *  结算 / 提交
    * ------------------------------------------------------- */
 
-  /* 真正写库 */
-  function pushScore(name, score, viaRetry) {
-    if (submitting) return Promise.resolve(false);
-
-    /* 昵称含屏蔽词 → 本局不上榜（一条都不写库）。
-       分数还留着（pendingScore），玩家把昵称改干净后点「重试提交」还能补上榜。 */
+  // Each round owns its request and retry tag. Late responses from an earlier
+  // round must never change the current result or prevent a new submission.
+  function pushScore(round) {
+    if (!round || round.sending || round.sent) return;
+    const name = myName();
     if (hasBannedWord(name)) {
       setMsg('昵称含屏蔽词，本局成绩不上榜。改好昵称后点下面的「重试提交」', 'bad');
       showRetry(true);
-      return Promise.resolve(false);
+      return;
     }
-
-    if (!viaRetry) {
-      const now = Date.now();
-      if (now - lastSubmitAt < MUTE_MIN_GAP) {
-        setMsg('刚提交过啦，稍等一下', 'bad');
-        return Promise.resolve(false);
-      }
-    }
-    submitting = true;
+    round.sending = true;
     showRetry(false);
     setMsg('正在提交…', '');
-
-    return addScore(name, score).then(() => {
-      lastSubmitAt = Date.now();
-      setMsg((BOARD_UI_ENABLED ? '已上榜 ✓　' : '成绩已上传 ✓　') + name + ' · ' + score + ' 分', 'good');
-      return refreshBoard(score).then(() => true, () => true);
-    }).catch((err) => {
+    return addScore(name, round.score, round.tag).then(() => {
+      round.sent = true;
+      if (round !== currentRound) return;
+      setMsg((BOARD_UI_ENABLED ? '已上榜 ✓　' : '成绩已上传 ✓　') + name + ' · ' + round.score + ' 分', 'good');
+      return refreshBoard(round.tag).catch(() => {});
+    }, err => {
+      round.sending = false;
+      if (round !== currentRound) return;
       setMsg('提交失败：' + err.message, 'bad');
       showRetry(true);
-      return false;
-    }).then((ok) => {
-      submitting = false;
-      return ok;
     });
   }
 
-  /* 手动重试（只在自动提交失败后出现） */
-  function retry() {
-    if (!pendingScore) return;
-    pushScore(myName(), pendingScore, true);
-  }
-
-  /* 打完一局：直接结算上榜（榜单是最近 WINDOW 次提交，谁都能进） */
   function onGameOver(score) {
     if (!submitBox) return;
-    pendingScore = Number(score) || 0;
+    currentRound = score > 0 ? { score: Number(score), tag: newTag() } : null;
     paintName();
     showRetry(false);
-
-    if (!(pendingScore > 0)) {
-      submitBox.style.display = 'none';
-      return;
-    }
-    submitBox.style.display = '';
-    setMsg('正在结算…', '');
-    pushScore(myName(), pendingScore, true);
+    submitBox.style.display = currentRound ? '' : 'none';
+    return pushScore(currentRound);
   }
 
   /* ---------------------------------------------------------
@@ -503,7 +481,7 @@
       });
     }
 
-    if (submitBtn) submitBtn.addEventListener('click', retry);
+    if (submitBtn) submitBtn.addEventListener('click', () => pushScore(currentRound));
 
     /* 昵称随时能改，改完记本地；含屏蔽词或空着都用「默认用户」 */
     if (nickInput) {
@@ -549,7 +527,7 @@
     refresh: refreshBoard,
     onGameOver: onGameOver,
     fetchTop: fetchTop,
-    submitScore: addScore,
+    submitScore: (name, score) => addScore(name, score),
     myName: myName,
     setName: function (n) { commitName(n); },
     hasName: function () { return !!loadName(); }
