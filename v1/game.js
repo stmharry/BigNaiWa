@@ -577,7 +577,7 @@
     b.sqA = Math.atan2(ny, nx);
   }
 
-  /* 升级永久保留，只有实际使用技能才切换为不计排名的本局。 */
+  /* 升级永久保留。技能局和普通局共用最高分和排行榜。 */
   const SHAKE_TIME = 0.65;
   const SETTLE_TIME = 1;
   const shake = { key: 'shake', button: shakeBtn, duration: SHAKE_TIME + SETTLE_TIME, cooldown: 0, remaining: 0, combo: 0 };
@@ -602,8 +602,7 @@
 
   function assist() {
     state.assisted = true;
-    overlayEl.classList.add('assisted');
-    roundStatus.textContent = '技能局 · 不上榜';
+    roundStatus.textContent = '技能局';
   }
 
   function paintModes() {
@@ -931,7 +930,7 @@
       state.floats.push({ x: W / 2, y: 264, hud: true, chain: true, life: 1,
         text: '连击奖励 +' + state.chain * shop.value('combo') + ' 星币' });
     }
-    if (!state.assisted && state.score > state.best) {
+    if (state.score > state.best) {
       state.best = state.score;
       saveSetting(BEST_KEY, String(state.best));
       bestEl.textContent = state.best;
@@ -1029,7 +1028,7 @@
     if (overPanelEl) overPanelEl.hidden = false;
     if (overlayEl) overlayEl.classList.add('show');
     /* 交给排行榜模块（没加载也不影响） */
-    if (!state.assisted && window.DanaiwaBoard && window.DanaiwaBoard.onGameOver) {
+    if (window.DanaiwaBoard && window.DanaiwaBoard.onGameOver) {
       window.DanaiwaBoard.onGameOver(state.score);
     }
   }
@@ -1135,7 +1134,6 @@
     paintPower(magnet);
     paintPower(rain);
     canvas.classList.remove('shaking');
-    overlayEl.classList.remove('assisted');
     paintModes();
     state.pending = pickSpawnTier();
     state.next = pickSpawnTier(state.pending);
