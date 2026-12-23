@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="合成大奶娃">
-<meta name="description" content="合成大奶娃 · 纯前端小游戏：拖动瞄准、松手投放，合成赚星币，升级工坊，解锁技能。">
+<meta name="description" content="合成大奶娃 · 纯前端小游戏：拖动瞄准、松手投放，合成赚蛙幣，升级工坊，解锁技能。">
 <!-- ↓ Monetag 站点验证：把后台给的 meta 标签粘在下面这一行 ↓ -->
 
 <title>合成大奶娃</title>
@@ -21,7 +21,7 @@
 <body>
 
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute">
-  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#ffbc2c" stroke="#bc6616"/><circle cx="12" cy="12" r="8" fill="#ffda51" stroke="#fff290"/><path d="m12 5 2 4.1 4.6.6-3.4 3.3.8 4.6-4-2.1-4 2.1.8-4.6-3.4-3.3 4.6-.6Z" stroke="none" fill="#ce7516"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#ffbc2c" stroke="#bc6616"/><circle cx="12" cy="12" r="8" fill="#ffda51" stroke="#fff290"/><g fill="#c97212" stroke="none"><ellipse cx="12" cy="13.5" rx="7.2" ry="5.3"/><circle cx="8" cy="9.2" r="3.3"/><circle cx="16" cy="9.2" r="3.3"/></g><path d="M8 9.3v.1m8-.1v.1M8.7 14Q12 16.5 15.3 14" stroke="#fff6af" stroke-width="1.8"/></symbol>
   <symbol id="i-tap" viewBox="0 0 24 24"><path d="M8 13V5a2 2 0 1 1 4 0v5c2-2 3-1 4 0 2-1 3 0 3 1 2 0 3 1 2 5l-2 5H9l-6-8q0-3 3-2Z" fill="#ffe491"/><path d="M2 6h2m0-5 2 2M17 2l-2 2"/></symbol>
   <symbol id="i-idle" viewBox="0 0 24 24"><path d="m3 10 4-7h10l4 7v10H3Z" fill="#ffe4a0"/><path d="M2 10h20l-3-7H5Z" fill="#f99766"/><path d="M8 4 7 10m9-6 1 6M9 20v-6h6v6"/></symbol>
   <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="9" cy="14" r="7" fill="#ffd66b"/><path d="M9 11v6m-3-3h6M18 2l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="#fff"/></symbol>
@@ -56,11 +56,11 @@
   <main class="app">
     <aside class="dashboard">
       <section class="wallet card">
-        <div class="balance"><div><svg aria-hidden="true" class="symbol"><use href="#i-coin"/></svg><strong id="coins">0</strong></div><span>星币余额</span></div>
-        <button type="button" id="mascot" aria-label="点击奶娃赚星币">
+        <div class="balance"><div><svg aria-hidden="true" class="symbol"><use href="#i-coin"/></svg><strong id="coins">0</strong></div><span>蛙幣余额</span></div>
+        <button type="button" id="mascot" aria-label="点击奶娃赚蛙幣">
           <span class="halo"></span>
           <img src="assets/fruits/01-grape.png" draggable="false" alt="">
-          <b>点我赚星币</b>
+          <b>点我赚蛙幣</b>
         </button>
         <div class="rates">
           <span>点击 / 投放<strong id="tapRate">+1</strong></span>
@@ -105,7 +105,7 @@
     <div id="hint">
       <div class="guide"><img alt="" src="assets/fruits/01-grape.webp"><b>+</b><img alt="" src="assets/fruits/01-grape.webp"><b>→</b><img alt="" src="assets/fruits/02-cherry.webp"></div>
       <strong>拖动瞄准，松手投放</strong>
-      <span>相同角色合成，赚取星币</span>
+      <span>相同角色合成，赚取蛙幣</span>
     </div>
     <div class="overlay" id="overlay">
       <div class="dialog">
@@ -130,7 +130,7 @@
           <p class="dialog-score">本局得分 <strong id="finalScore">0</strong></p>
           <p class="dialog-best">最高分 <span id="finalBest">0</span></p>
 
-          <p class="round-coins"><svg aria-hidden="true" class="symbol"><use href="#i-coin"/></svg>投放与合成 +<strong id="roundCoins">0</strong></p>
+          <p class="round-coins"><svg aria-hidden="true" class="symbol"><use href="#i-coin"/></svg>投放与合成 +<strong id="roundCoins">0</strong>&nbsp;蛙幣</p>
           <div class="submit-box" id="submitBox">
             <p class="submit-msg" id="submitMsg">正在结算…</p>
             <p class="my-name">昵称：<strong id="myNameLabel">默认用户</strong>
@@ -144,7 +144,7 @@
             <button class="btn btn-primary" id="restartBtn" type="button">再来一局</button>
             <button class="btn btn-sponsor btn-wide" id="sponsorBtn" type="button">🌶️ 可以赏作者一包辣条嘛</button>
           </div>
-          <p class="dialog-hint">重新开始保留星币和升级</p>
+          <p class="dialog-hint">重新开始保留蛙幣和升级</p>
         </div>
 
       </div>
@@ -177,9 +177,9 @@
   <header class="modal-head"><h2 id="helpTitle">怎么玩</h2><button class="icon-btn" id="helpClose" aria-label="关闭">✕</button></header>
   <h3>投放与合成</h3>
   <p>点击棋盘投放，或拖动瞄准后松手。同级角色相撞后升级。越线停留 1.5 秒即结束。每 2,000 分奖励一枚复活币。</p>
-  <h3>赚星币，升级工坊</h3>
-  <p>点奶娃、投放、合成都能赚星币。每次合成赚取的星币等于本次得分乘以加成。连击火花奖励最多叠加 5 层。工坊可累积 4 小时离线收益。</p>
-  <p>星币和升级保存在本浏览器，重开不会丢失。切换浏览器或清除站点数据会失去进度。</p>
+  <h3>赚蛙幣，升级工坊</h3>
+  <p>点奶娃、投放、合成都能赚蛙幣。每次合成赚取的蛙幣等于本次得分乘以加成。连击火花奖励最多叠加 5 层。工坊可累积 4 小时离线收益。</p>
+  <p>蛙幣和升级保存在本浏览器，重开不会丢失。切换浏览器或清除站点数据会失去进度。</p>
   <h3>安装到 iPhone</h3>
   <p>在 Safari 中点分享，选择「添加到主屏幕」，打开「作为网页 App 打开」。首次联网加载后即可离线游玩，排行榜需要联网。</p>
   <h3>使用技能</h3>

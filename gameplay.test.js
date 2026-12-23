@@ -464,7 +464,7 @@ fund('merge');
 const balance = shop.coins;
 G.addScore(3);
 G.addScore(3);
-eq(shop.coins - balance, 14, '合成加倍、第二次连击奖励两星币');
+eq(shop.coins - balance, 14, '合成加倍、第二次连击奖励两蛙幣');
 advance(160);
 G.addScore(3);
 eq(shop.coins - balance, 20, '超时后连击重置');

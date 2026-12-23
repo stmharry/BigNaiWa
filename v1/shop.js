@@ -45,7 +45,7 @@
       const cost = shop.price(key);
       if (!cost) return;
       if (!shop.buy(key)) {
-        message('还差 ' + number(cost - shop.coins) + ' 星币');
+        message('还差 ' + number(cost - shop.coins) + ' 蛙幣');
         return;
       }
       const level = shop.level(key);
@@ -63,7 +63,7 @@
     $('coins').title = number(balance);
     $('tapRate').textContent = '+' + shop.value('tap');
     $('idleRate').textContent = shop.value('idle') + ' / 秒';
-    $('mascot').setAttribute('aria-label', '点击奶娃赚 ' + shop.value('tap') + ' 星币');
+    $('mascot').setAttribute('aria-label', '点击奶娃赚 ' + shop.value('tap') + ' 蛙幣');
     let count = 0, target, cheapest = Infinity;
     for (const [key, row] of Object.entries(rows)) {
       const cost = shop.price(key), level = shop.level(key), item = shop.catalog[key];
@@ -81,14 +81,14 @@
     $('available').hidden = !count;
     $('available').textContent = count;
     $('goal').textContent = !target ? '全部升级已完成' : count ? '可购买 ' + count + ' 项升级' : '下个目标 · ' + target;
-    $('remaining').textContent = count || !target ? '' : '还差 ' + number(cheapest - balance);
+    $('remaining').textContent = count || !target ? '' : '还差 ' + number(cheapest - balance) + ' 蛙幣';
     $('goalBar').value = target ? Math.min(100, balance * 100 / cheapest) : 100;
     for (const button of skills) {
       const key = button.dataset.skill, item = shop.catalog[key];
       const locked = !shop.level(key);
       button.classList.toggle('locked', locked);
       button.title = item.name + ' (' + button.getAttribute('aria-keyshortcuts') + ') · ' +
-        (locked ? number(shop.price(key)) + ' 星币解锁' : item.effect(shop.value(key)));
+        (locked ? number(shop.price(key)) + ' 蛙幣解锁' : item.effect(shop.value(key)));
       button.setAttribute('aria-label', button.title);
     }
     $('nextBtn').title = shop.level('pick') ? '自选角色 (N)' : '查看自选角色升级';
@@ -156,7 +156,7 @@
   shop.changed = render;
   shop.show = open;
   render();
-  if (shop.offline) message('欢迎回来 · 工坊赚了 ' + number(shop.offline) + ' 星币');
+  if (shop.offline) message('欢迎回来 · 工坊赚了 ' + number(shop.offline) + ' 蛙幣');
   if (!shop.writable) message('浏览器存储不可用，进度仅本次有效');
   setInterval(shop.tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) shop.tick(); });
