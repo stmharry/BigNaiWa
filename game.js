@@ -933,7 +933,7 @@
     if (state.chain && shop.level('combo')) {
       state.floats = state.floats.filter(f => !f.chain);
       state.floats.push({ x: W / 2, y: 264, hud: true, chain: true, life: 1,
-        text: '连击奖励 +' + state.chain * shop.value('combo') + ' 星币' });
+        text: '连击奖励 +' + state.chain * shop.value('combo') + ' 蛙幣' });
     }
     if (state.score > state.best) {
       state.best = state.score;
