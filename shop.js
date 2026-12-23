@@ -3,8 +3,11 @@
   const shop = window.Workshop;
   const $ = id => document.getElementById(id);
   const dialog = $('shopDialog');
+  const skillDialog = $('skillDialog');
+  const powers = $('powers');
+  const skillHome = powers.parentElement;
   const slot = document.querySelector('.shop-slot');
-  const mobile = window.matchMedia('(max-width: 950px)');
+  const mobile = window.matchMedia('(max-width: 950px), (orientation: portrait)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const number = n => n.toLocaleString('zh-CN');
   const short = n => n >= 1e8 ? Math.floor(n / 1e7) / 10 + '亿'
@@ -46,7 +49,7 @@
         return;
       }
       const level = shop.level(key);
-      const action = groups.income.includes(key) ? item.effect(shop.value(key)) : '点击技能栏使用';
+      const action = groups.income.includes(key) ? item.effect(shop.value(key)) : '在「技能」中使用';
       message(item.name + ' Lv.' + level + ' · ' + action);
       if (!reducedMotion.matches) row.animate?.([{ transform: 'scale(.97)' }, { transform: 'scale(1)' }], { duration: 180 });
     });
@@ -118,6 +121,22 @@
   for (const button of filters) button.addEventListener('click', () => filter(button.dataset.filter));
   $('helpBtn').addEventListener('click', () => $('helpDialog').showModal());
   $('helpClose').addEventListener('click', () => $('helpDialog').close());
+  // The same controls live in the sidebar or in the phone's pause menu.
+  $('openSkills').addEventListener('click', () => {
+    skillDialog.append(powers);
+    skillDialog.showModal();
+  });
+  $('closeSkills').addEventListener('click', () => skillDialog.close());
+  skillDialog.addEventListener('close', () => {
+    if (!skillDialog.open) skillHome.insertBefore(powers, skillHome.querySelector('.evolution'));
+  });
+  // Resume before the button's handler runs, including switches to the shop or picker.
+  powers.addEventListener('click', event => {
+    if (skillDialog.open && event.target.closest('button')) skillDialog.close();
+  }, true);
+  window.addEventListener('resize', () => {
+    if (skillDialog.open && !$('openSkills').offsetWidth) skillDialog.close();
+  });
   $('openShop').addEventListener('click', () => open());
   $('closeShop').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
@@ -127,7 +146,7 @@
     document.body.append($('toast'));
   });
   mobile.addEventListener('change', () => { if (dialog.open) dialog.close(); });
-  for (const modal of [dialog, $('helpDialog'), $('picker')]) {
+  for (const modal of [dialog, skillDialog, $('helpDialog'), $('picker')]) {
     modal.addEventListener('click', e => {
       if (e.target !== modal) return;
       const r = modal.getBoundingClientRect();

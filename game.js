@@ -104,6 +104,8 @@
   const swapBtn = document.getElementById('swapBtn');
   const netBtn = document.getElementById('netBtn');
   const shakeBtn = document.getElementById('shakeBtn');
+  const skillDialog = document.getElementById('skillDialog');
+  const activeCount = document.getElementById('activeCount');
   const helpDialog = document.getElementById('helpDialog');
   const shopDialog = document.getElementById('shopDialog');
   const roundStatus = document.getElementById('roundStatus');
@@ -590,7 +592,7 @@
   let rainLane = 0;
 
   function pauseOpen() {
-    return picker.open || shopDialog.open || helpDialog.open;
+    return picker.open || shopDialog.open || skillDialog.open || helpDialog.open;
   }
 
   function canUse(key) {
@@ -610,6 +612,9 @@
     netBtn.setAttribute('data-left', String(shop.value('net') - state.savesUsed));
     godBtn.setAttribute('aria-pressed', String(state.godMode));
     autoRainBtn.setAttribute('aria-pressed', String(state.autoRain));
+    const count = Number(state.autoRain) + Number(state.godMode) + Number(state.net);
+    activeCount.hidden = count === 0;
+    activeCount.textContent = String(count);
     hint.hidden = state.over || state.balls.length > 0 || state.score > 0 || state.autoRain;
   }
 
@@ -1583,13 +1588,13 @@
   let touchAiming = false;
 
   stage.addEventListener('pointermove', (e) => {
-    if (state.over) return;
+    if (state.over || e.isPrimary === false) return;
     if (e.pointerType === 'touch' && !touchAiming) return;
     moveAim(pointerToX(e.clientX));
   });
 
   stage.addEventListener('pointerdown', (e) => {
-    if (state.over) return;
+    if (state.over || e.isPrimary === false) return;
     Sound.ensure();
     moveAim(pointerToX(e.clientX));
     if (e.pointerType === 'touch') {
@@ -1604,7 +1609,7 @@
   });
 
   stage.addEventListener('pointerup', (e) => {
-    if (e.pointerType !== 'touch') return;
+    if (e.pointerType !== 'touch' || e.isPrimary === false) return;
     if (!touchAiming) return;
     touchAiming = false;
     if (state.over) return;
