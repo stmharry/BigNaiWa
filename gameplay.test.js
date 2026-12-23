@@ -382,7 +382,17 @@ fund('godMode');
 fresh();
 s.pending = 2;
 const queue = s.next;
+els.boardModal.classList.add('show');
+hotkey('KeyC');
+G.tryDrop();
+advance(120);
+ok(!s.autoRain && !s.balls.length, '查看排行榜时拦截技能和投放');
+els.boardModal.classList.remove('show');
 els.autoRainBtn.click();
+els.boardModal.classList.add('show');
+advance(120);
+eq(s.balls.length, 0, '查看排行榜时暂停连续雨');
+els.boardModal.classList.remove('show');
 advance(136);
 eq(rainMass(), 48, '连续雨超过四波，按间隔落下六对三级角色');
 ok(s.pending === 2 && s.next === queue && !s.godMode, '连续雨独立运行，不消耗队列');
@@ -470,6 +480,23 @@ G.addScore(3);
 eq(shop.coins - balance, 20, '超时后连击重置');
 eq(s.roundCoins, 20, '本局奖励仅包括投放与合成');
 ok(!s.assisted && s.score === 9 && s.savesUsed === 0, '收益强化不改变得分和排名资格，救援次数重置');
+
+sandbox.localStorage.setItem('danaiwa.best.v1', '90000');
+G.addScore(15000);
+eq(G.state.best, 90000, '旧标签页不会覆盖别处刷新的最高分');
+eq(sandbox.localStorage.getItem('danaiwa.best.v1'), '90000', '保留较高的存档');
+
+const random = Math.random;
+try {
+  Math.random = () => 0;
+  G.reset();
+  eq(s.pending, 0, '固定随机数先抽中第一级');
+  eq(s.next, 1, '连续相同随机数也能避开手上的等级');
+  G.tryDrop();
+  eq(s.next, 0, '后续正常补位');
+} finally {
+  Math.random = random;
+}
 
 console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

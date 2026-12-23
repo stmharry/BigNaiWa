@@ -88,6 +88,10 @@
     try { return localStorage.getItem(key); }
     catch { return null; }
   }
+  function readBest() {
+    const score = Number(readSetting(BEST_KEY));
+    return Number.isSafeInteger(score) && score > 0 ? score : 0;
+  }
   function saveSetting(key, value) {
     try { localStorage.setItem(key, value); }
     catch { /* 浏览器禁止存储时，仍可在本次会话中游玩。 */ }
@@ -106,6 +110,7 @@
   const shakeBtn = document.getElementById('shakeBtn');
   const skillDialog = document.getElementById('skillDialog');
   const activeCount = document.getElementById('activeCount');
+  const boardModal = document.getElementById('boardModal');
   const helpDialog = document.getElementById('helpDialog');
   const shopDialog = document.getElementById('shopDialog');
   const roundStatus = document.getElementById('roundStatus');
@@ -153,22 +158,20 @@
      所以默认避开；想恢复成完全随机就把它改成 false */
   const AVOID_REPEAT = true;
 
-  function rollSpawnTier() {
-    let r = Math.random(), acc = 0;
-    for (let i = 0; i < SPAWN_TIERS.length; i++) {
-      acc += SPAWN_WEIGHTS[i];
-      if (r <= acc) return SPAWN_TIERS[i];
-    }
-    return SPAWN_TIERS[0];
-  }
-
+  // Draw directly from the eligible weights, including when a picked
+  // character is outside the ordinary drop pool.
   function pickSpawnTier(avoid) {
-    if (!AVOID_REPEAT || avoid === undefined) return rollSpawnTier();
-    for (let i = 0; i < 6; i++) {
-      const t = rollSpawnTier();
-      if (t !== avoid) return t;
+    const skip = AVOID_REPEAT ? SPAWN_TIERS.indexOf(avoid) : -1;
+    const total = SPAWN_WEIGHTS.reduce((sum, weight, i) => i === skip ? sum : sum + weight, 0);
+    let roll = Math.random() * total;
+    let tier;
+    for (let i = 0; i < SPAWN_TIERS.length; i++) {
+      if (i === skip) continue;
+      tier = SPAWN_TIERS[i];
+      roll -= SPAWN_WEIGHTS[i];
+      if (roll < 0) break;
     }
-    return rollSpawnTier();     // 兜底：万一连撞 6 次就认了
+    return tier;
   }
 
   /* ---------------------------------------------------------
@@ -253,7 +256,7 @@
     particles: [],
     floats: [],
     score: 0,
-    best: Number(readSetting(BEST_KEY) || 0),
+    best: readBest(),
     pending: 0,
     next: 0,
     ready: true,
@@ -592,7 +595,7 @@
   let rainLane = 0;
 
   function pauseOpen() {
-    return picker.open || shopDialog.open || skillDialog.open || helpDialog.open;
+    return picker.open || shopDialog.open || skillDialog.open || helpDialog.open || boardModal?.classList.contains('show');
   }
 
   function canUse(key) {
@@ -925,6 +928,11 @@
     Sound.merge(6);
   }
 
+  function paintBest() {
+    bestEl.textContent = state.best;
+    bestEl.setAttribute('data-long', String(state.best >= 100000));
+  }
+
   function addScore(n, x, y, text) {
     state.score += n;
     state.chain = state.chainTime > 0 ? Math.min(5, state.chain + 1) : 0;
@@ -936,9 +944,10 @@
         text: '连击奖励 +' + state.chain * shop.value('combo') + ' 蛙幣' });
     }
     if (state.score > state.best) {
-      state.best = state.score;
-      saveSetting(BEST_KEY, String(state.best));
-      bestEl.textContent = state.best;
+      const saved = readBest();
+      state.best = Math.max(saved, state.score);
+      if (state.score > saved) saveSetting(BEST_KEY, String(state.best));
+      paintBest();
     }
     scoreEl.textContent = state.score;
     bump(scoreEl);
@@ -947,6 +956,13 @@
     }
     grantRevives();
   }
+
+  window.addEventListener('storage', event => {
+    if (event.key !== BEST_KEY) return;
+    state.best = Math.max(state.best, readBest());
+    paintBest();
+    if (state.over) finalBestEl.textContent = state.best;
+  });
 
   function bump(el) {
     el.classList.remove('bump');
@@ -1110,6 +1126,7 @@
   }
 
   function reset() {
+    touchAiming = false;
     state.balls.length = 0;
     state.particles.length = 0;
     state.floats.length = 0;
@@ -1147,7 +1164,7 @@
     if (overPanelEl) overPanelEl.hidden = false;
     paintRevives(false);
     scoreEl.textContent = '0';
-    bestEl.textContent = state.best;
+    paintBest();
     drawNext();
     Sound.ensure();
   }
@@ -1588,13 +1605,13 @@
   let touchAiming = false;
 
   stage.addEventListener('pointermove', (e) => {
-    if (state.over || e.isPrimary === false) return;
+    if (state.over || pauseOpen() || e.isPrimary === false) return;
     if (e.pointerType === 'touch' && !touchAiming) return;
     moveAim(pointerToX(e.clientX));
   });
 
   stage.addEventListener('pointerdown', (e) => {
-    if (state.over || e.isPrimary === false) return;
+    if (state.over || pauseOpen() || e.isPrimary === false) return;
     Sound.ensure();
     moveAim(pointerToX(e.clientX));
     if (e.pointerType === 'touch') {
@@ -1612,7 +1629,7 @@
     if (e.pointerType !== 'touch' || e.isPrimary === false) return;
     if (!touchAiming) return;
     touchAiming = false;
-    if (state.over) return;
+    if (state.over || pauseOpen()) return;
     moveAim(pointerToX(e.clientX));
     tryDrop();
   });

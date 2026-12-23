@@ -180,6 +180,24 @@ function boardNames() {
   ok(names.indexOf('蒋介石') < 0, '脏昵称不出现在榜单里');
   ok(names.indexOf(DEFAULT_NAME) >= 0, '脏昵称显示成「默认用户」：' + JSON.stringify(names));
 
+  console.log('\n[6] 上一局请求未结束时，新一局独立提交');
+  calls.length = 0;
+  let release;
+  const slow = new Promise(resolve => { release = resolve; });
+  sandbox.fetch = (url, opts) => {
+    const result = fakeFetch(url, opts);
+    return calls.length === 1 ? slow.then(() => result) : result;
+  };
+  const first = Board.onGameOver(42);
+  const second = Board.onGameOver(63);
+  await second;
+  release();
+  await first;
+  els.submitBtn._h.click();
+  const writes = calls.filter(c => c.action === 'update');
+  ok(writes.length === 2 && writes[0].tag !== writes[1].tag, '两局各提交一次，成功后不能重复提交');
+  ok(msg().includes('63 分'), '迟到的回执不会覆盖当前成绩');
+
   console.log('\n============================');
   console.log(pass + ' 通过 / ' + fail + ' 失败');
   process.exit(fail ? 1 : 0);

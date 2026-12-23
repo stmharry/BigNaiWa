@@ -53,6 +53,33 @@ for (const [key, item] of Object.entries(shop.catalog)) {
   assert.equal(shop.coins, balance);
   assert.equal(start().value(key), item.values.at(-1));
 }
+// Storage events can still be queued when a suspended tab resumes.
+saved = undefined;
+const firstTab = start();
+firstTab.earn('tap', 100);
+const secondTab = start();
+firstTab.buy('tap');
+assert.equal(secondTab.earn('tap'), 2);
+assert.equal(start().coins, 90);
+firstTab.buy('tap');
+assert.equal(start().coins, 30);
+assert.equal(start().level('tap'), 2);
+
+saved = undefined;
+const buyer = start();
+buyer.earn('tap', 500);
+const staleBuyer = start();
+buyer.buy('idle');
+assert.equal(staleBuyer.buy('idle'), false, 'Never charge a higher price than the one displayed');
+now += 5000;
+assert.equal(staleBuyer.tick(), 5);
+assert.equal(buyer.tick(), 0);
+assert.equal(buyer.coins, 465);
+now -= 10000;
+buyer.tick();
+now += 1000;
+assert.equal(buyer.tick(), 1, 'Income resumes after a clock correction');
+
 saved = '{"coins":12,"levels":{"godMode":-1,"idle":9,"tap":0.1}}';
 shop = start();
 assert.equal(shop.value('godMode'), 0);

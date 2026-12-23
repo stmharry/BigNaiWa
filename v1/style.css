@@ -84,7 +84,7 @@ h1 img{height:54px;width:54px;margin-right:6px;transform:rotate(-9deg);filter:dr
 .rates span+span {border-left:1px solid #ebcf94}
 .rates strong {display:block;color:var(--ink);font-size:17px;font-weight:850}
 #openShop,#closeShop,#openSkills{display:none}
-.results{display:grid;grid-template-columns:1fr 76px;align-items:center;padding:17px 18px;gap:8px}
+.results{container-type:inline-size;display:grid;grid-template-columns:1fr 76px;align-items:center;padding:17px 18px;gap:8px}
 .points {display:grid;grid-template-columns:auto 1fr;gap:4px 7px;align-items:center}
 .points strong{font-size:30px;line-height:1;grid-column:1/-1;grid-row:2;font-weight:900;color:#d95629;justify-self:start}
 #roundStatus {font-size:10px;color:#307361;background:#e0f1de;padding:2px 6px;border-radius:9px;justify-self:start}
@@ -966,6 +966,21 @@ dialog::backdrop{background:#35251869;backdrop-filter:blur(4px)}
   #nextBtn,.shop-foot{display:none}
   #hint strong{font-size:13px}
   #hint span{font-size:10px}
+}
+/* Keep short scores legible and fit long runs in the phone's menu row. */
+@container (max-width:210px){
+  .points span{display:none}
+  .results:has(#best[data-long=true]) :is(.points,.record) strong{font-size:min(14px,7.1cqi)}
+}
+@media(max-height:525px) and (min-width:540px){
+  .overlay{position:fixed;z-index:12;padding:12px}
+  .dialog{max-width:620px;max-height:calc(var(--vh) - 28px);padding:14px}
+  #overPanel{display:grid;grid-template-columns:1fr 1.2fr;gap:6px 12px;align-items:center}
+  #overPanel>*{grid-column:1;margin:0}
+  #overPanel .dialog-emoji{font-size:32px}
+  #overPanel .submit-box{grid-column:2;grid-row:1/4}
+  #overPanel .dialog-actions{grid-column:2;grid-row:4/7}
+  #overPanel .round-coins{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}

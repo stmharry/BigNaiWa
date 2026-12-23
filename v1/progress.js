@@ -21,13 +21,18 @@
   let coins = 0, last = Date.now(), writable = true;
   const levels = Object.fromEntries(Object.keys(catalog).map(key => [key, 0]));
 
+  // A foreground tap can arrive before a queued storage event. Reconcile
+  // against the latest snapshot before earning, settling idle time or buying.
+  let snapshot;
   function read() {
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(KEY)); }
-    catch (error) {
-      if (!(error instanceof SyntaxError)) writable = false;
-      return;
-    }
+    if (!writable) return;
+    let saved, raw;
+    try { raw = localStorage.getItem(KEY); }
+    catch { writable = false; return; }
+    if (raw === snapshot) return;
+    snapshot = raw;
+    try { saved = JSON.parse(raw); }
+    catch { return; }
     if (!saved || !Number.isSafeInteger(saved.coins) || saved.coins < 0) return;
     coins = saved.coins;
     for (const key of Object.keys(catalog)) {
@@ -35,11 +40,15 @@
       levels[key] = Number.isInteger(n) && n >= 0 && n <= catalog[key].costs.length ? n : 0;
     }
     last = Number.isSafeInteger(saved.last) ? Math.min(saved.last, Date.now()) : Date.now();
+    return true;
   }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ coins, levels, last })); }
-    catch { writable = false; }
+    if (writable) {
+      snapshot = JSON.stringify({ coins, levels, last });
+      try { localStorage.setItem(KEY, snapshot); }
+      catch { writable = false; }
+    }
     workshop.changed();
   }
 
@@ -49,6 +58,7 @@
   // 用时间戳结算，页面挂起后只补发一次。购买工坊前先按旧速度结算。
   function accrue() {
     const now = Date.now();
+    if (now < last) last = now;
     const elapsed = Math.floor((now - last) / 1000);
     if (elapsed < 1) return 0;
     last += elapsed * 1000;
@@ -58,12 +68,15 @@
   }
 
   function tick() {
+    const updated = read();
     const amount = accrue();
     if (amount) save();
+    else if (updated) workshop.changed();
     return amount;
   }
 
   function earn(key, units = 1, layers = 0) {
+    read();
     accrue();
     const amount = value(key) * units + value('combo') * layers;
     coins = Math.min(Number.MAX_SAFE_INTEGER, coins + amount);
@@ -73,9 +86,9 @@
 
   function buy(key) {
     if (!Object.hasOwn(catalog, key)) return false;
-    tick();
     const cost = price(key);
-    if (cost === undefined || coins < cost) return false;
+    tick();
+    if (cost !== price(key) || cost === undefined || coins < cost) return false;
     coins -= cost;
     levels[key]++;
     if (key === 'idle') last = Date.now();
@@ -90,9 +103,8 @@
     get writable() { return writable; },
     changed() {}, show() {}
   };
-  read();
   workshop.offline = tick();
   window.addEventListener('storage', event => {
-    if (event.key === KEY) { read(); workshop.changed(); }
+    if (event.key === KEY && read()) workshop.changed();
   });
 })();

@@ -45,7 +45,7 @@
       const cost = shop.price(key);
       if (!cost) return;
       if (!shop.buy(key)) {
-        message('还差 ' + number(cost - shop.coins) + ' 蛙幣');
+        message(cost !== shop.price(key) ? '升级已更新，请确认新价格' : '还差 ' + number(cost - shop.coins) + ' 蛙幣');
         return;
       }
       const level = shop.level(key);
@@ -57,7 +57,12 @@
     $('goods').append(row);
   }
 
+  let warned = false;
   function render() {
+    if (!shop.writable && !warned) {
+      warned = true;
+      message('浏览器存储不可用，进度仅本次有效');
+    }
     const balance = shop.coins;
     $('coins').textContent = $('shopCoins').textContent = short(balance);
     $('coins').title = number(balance);
@@ -157,7 +162,6 @@
   shop.show = open;
   render();
   if (shop.offline) message('欢迎回来 · 工坊赚了 ' + number(shop.offline) + ' 蛙幣');
-  if (!shop.writable) message('浏览器存储不可用，进度仅本次有效');
   setInterval(shop.tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) shop.tick(); });
 })();
