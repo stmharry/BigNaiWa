@@ -1,5 +1,5 @@
 /* ============================================================
- *  玩法自检：复活系统 + 奶粉清场
+ *  玩法自检：复活系统 + 神奶蛙清场
  *  运行：node gameplay.test.js
  *
  *  覆盖：
@@ -7,7 +7,7 @@
  *    · 复活币只在本局有效，reset() 清零
  *    · 越线时有次数才弹询问屏，没次数直接结算
  *    · revive()：消耗一次、清掉警戒线以上的水果、解除判负、没次数返回 false
- *    · 两只奶粉相撞：一起消失、+500、大字飘分、定格、额外送一枚复活币
+ *    · 两只神奶蛙相撞：一起消失、+500、大字飘分、定格、额外送一枚复活币
  * ============================================================ */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -46,7 +46,8 @@ function makeEl(id) {
 }
 
 const els = {};
-['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score',
+['game', 'stage', 'overlay', 'shopDialog', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
+ 'shakeBtn', 'netBtn', 'swapBtn', 'score',
  'powers', 'magnetBtn', 'rainBtn', 'modes', 'godBtn', 'autoRainBtn',
  'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest', 'next', 'chain',
  'soundBtn', 'resetBtn', 'restartBtn', 'revivePrompt', 'overPanel', 'reviveScore',
@@ -87,6 +88,7 @@ sandbox.window.addEventListener = (t, fn) => { winListeners[t] = fn; };
 vm.createContext(sandbox);
 const load = (f) => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), sandbox, { filename: f });
 load('v1/assets/fruits/parts.js');
+load('v1/progress.js');
 load('v1/game.js');
 
 let gameOverCalls = 0;
@@ -170,23 +172,22 @@ eq(els.reviveBadge.hidden, true, '次数归零 → 徽章隐藏');
 eq(G.revive(), false, '没次数时再调返回 false');
 eq(G.revive(), false, '没判负时也返回 false');
 
-/* ---------- E. 神奶蛙 → 奶粉 → 清场 ---------- */
-console.log('\n[E] 奶粉合成和清场');
-function collidePair(tier) {
-  G.reset();
-  const r = G.FRUITS[tier].r;
-  G.state.balls = [G.makeBall(210, 500, tier), G.makeBall(210, 500 - (2 * r + 1), tier)];
-  for (let i = 0; i < 180 && G.state.balls.length === 2; i++) G.stepPhysics(1 / 180);
+/* ---------- E. 神奶蛙清场 ---------- */
+console.log('\n[E] 两只神奶蛙一起炸掉');
+G.reset();
+const r10 = G.FRUITS[10].r;
+G.state.balls.length = 0;
+const wa = G.makeBall(210, 500, 10, 0, 0); wa.landed = true; wa.py = wa.y;
+const wb = G.makeBall(210, 500 - (2 * r10 + 0.6), 10, 0, 0); wb.landed = true; wb.py = wb.y;
+G.state.balls.push(wa, wb);
+eq(G.state.balls.length, 2, '先摆好两只神奶蛙');
+
+let merged = false;
+for (let i = 0; i < 60 && !merged; i++) {
+  G.stepPhysics(1 / 60);
+  if (G.state.balls.length === 0) merged = true;
 }
-eq(G.FRUITS[11].name, '奶粉', '最高级是奶粉');
-ok(G.shapeOf(11).parts.length > 1, '奶粉使用轮廓碰撞箱');
-collidePair(10);
-eq(G.state.balls.length, 1, '两只神奶蛙合成一只');
-eq(G.state.balls[0].tier, 11, '合成奶粉');
-eq(G.state.score, 66, '合成奶粉获得 66 分');
-eq(G.state.revives, 0, '合成奶粉时还不发复活币');
-collidePair(11);
-eq(G.state.balls.length, 0, '两只奶粉相撞后一起消失');
+ok(merged, '两只神奶蛙相撞后一起消失');
 eq(G.state.score, G.MAX_BONUS, '得分正好是 MAX_BONUS');
 eq(G.MAX_BONUS, 500, 'MAX_BONUS 是 500（原来是 100）');
 ok(G.state.freeze > 0, '触发了定格（freeze > 0）');
@@ -195,7 +196,7 @@ const bigFloat = G.state.floats.filter((f) => f.big);
 eq(bigFloat.length, 1, '有且只有一个大字飘分（不会和普通飘字重复）');
 eq(bigFloat[0].text, '+500', '大字写的是 +500');
 eq(G.state.floats.length, 2, '一共就两行飘字：大字 +500、小字说明');
-ok(G.state.floats.some((f) => f.text.indexOf('两个奶粉') >= 0), '还有一行「两个奶粉」说明文字');
+ok(G.state.floats.some((f) => f.text.indexOf('两个神奶蛙') >= 0), '还有一行「两个神奶蛙」说明文字');
 eq(G.state.revives, 1, '额外送了一枚复活币');
 eq(els.reviveBadge.hidden, false, '徽章就此出现');
 
@@ -211,12 +212,16 @@ eq(G.state.freeze, 0, '倒计时结束后归零');
 G.update(1 / 60);
 eq(G.state.freeze, 0, '之后正常走更新，不报错');
 
-/* ---------- G. 隐藏摇一摇 ---------- */
+/* ---------- G. 购买摇一摇 ---------- */
 console.log('\n[G] 摇一摇解锁、连击和成绩隔离');
 G.reset();
-let now = 0;
-sandbox.performance.now = () => now;
-const scoreBtn = els.scoreBtn;
+const shop = sandbox.Workshop;
+const hotkey = code => winListeners.keydown({ code });
+const fund = key => {
+  shop.earn('tap', Math.ceil(shop.price(key) / shop.value('tap')));
+  ok(shop.buy(key), '购买 ' + key);
+};
+const max = key => { while (shop.price(key)) fund(key); };
 const pressS = () => winListeners.keydown({ code: 'KeyS' });
 const advance = frames => { for (let i = 0; i < frames; i++) G.update(1 / 60); };
 const best = G.state.best, calls = gameOverCalls;
@@ -224,22 +229,23 @@ const piece = G.makeBall(210, 630, 0);
 G.state.balls.push(piece);
 pressS();
 eq(piece.vy, 0, '未解锁时 S 无效');
-for (let i = 0; i < 4; i++) scoreBtn.click();
-now += 2100;
-scoreBtn.click();
-eq(piece.vy, 0, '超时重新计数');
-for (let i = 0; i < 4; i++) scoreBtn.click();
-ok(piece.vy < 0 && scoreBtn.classList.contains('charging'), '第五下弹起水果并开始蓄力');
+for (let i = 0; i < 5; i++) els.score.click();
+for (const key of 'SJMNGCXB') hotkey('Key' + key);
+ok(!G.state.assisted && !G.state.net && !G.state.autoRain && !G.state.godMode && !els.picker.open, '分数和快捷键不能绕过购买');
+max('shake');
+ok(!G.state.assisted, '购买不影响排名');
+els.shakeBtn.click();
+ok(piece.vy < 0 && els.shakeBtn.disabled, '购买后弹起角色并开始冷却');
 piece.vy = 0;
 pressS();
-scoreBtn.click();
+els.shakeBtn.click();
 eq(piece.vy, 0, '蓄力期间不能重复触发');
 G.state.balls = [G.makeBall(80, 500, 0), G.makeBall(85, 500, 0),
                  G.makeBall(300, 500, 1), G.makeBall(305, 500, 1)];
 advance(1);
 ok(G.state.floats.some(f => f.text === '2 连击！'), '两次碰撞合成触发连击');
 advance(150);
-ok(!scoreBtn.classList.contains('charging'), '蓄力结束');
+ok(!els.shakeBtn.disabled, '蓄力结束');
 pressS();
 ok(G.state.balls.every(b => b.vy < 0), '解锁后 S 再次弹起水果');
 G.addScore(best + 1);
@@ -249,7 +255,7 @@ G.gameOver();
 G.settle();
 eq(gameOverCalls, calls, '辅助成绩不上榜');
 G.reset();
-ok(!scoreBtn.classList.contains('unlocked') && !els.game.classList.contains('shaking'), '重开清除摇一摇');
+ok(shop.level('shake') === 3 && !G.state.assisted && !els.game.classList.contains('shaking'), '重开清除摇一摇');
 G.addScore(1);
 G.gameOver();
 eq(gameOverCalls, calls + 1, '重开后恢复普通上榜');
@@ -258,19 +264,25 @@ console.log('\n[H] 自由选果');
 G.reset();
 const pressN = () => winListeners.keydown({ code: 'KeyN' });
 pressN();
-ok(!els.picker.open && els.pickNext.hidden && els.nextBtn.disabled, '普通局不能选果');
-for (let i = 0; i < 5; i++) scoreBtn.click();
+ok(!els.picker.open, '未购买时不能选果');
+fund('pick');
 const initial = G.state.pending;
 pressN();
-ok(els.picker.open && !els.pickNext.hidden && !els.nextBtn.disabled, '自由模式按 N 打开选果');
-eq(els.pieces.children.length, 12, '12 种角色');
+ok(els.picker.open && !G.state.assisted, '查看选项不影响排名');
+eq(els.pieces.children.length, 11, '11 种角色');
+eq(els.pieces.children.filter(btn => !btn.disabled).length, 5, '初级只能选择前五级');
 G.tryDrop();
 advance(180);
-ok(!G.state.balls.length && scoreBtn.classList.contains('charging'), '选果暂停物理、蓄力和投放');
+ok(!G.state.balls.length, '选果暂停投放');
 els.pieces.children[10].click();
+ok(els.picker.open && G.state.next < 5, '不能越级选果');
+els.pickerClose.click();
+max('pick');
+pressN();
+els.pieces.children[10].click();
+ok(G.state.assisted, '确认选择后进入技能局');
 eq(G.state.pending, initial, '选择下一颗不影响手上这颗');
 eq(G.state.next, 10, '可选神奶蛙');
-eq(els.pickIcon.src, G.FRUITS[10].file, '右上角预览更新');
 G.tryDrop();
 eq(G.state.balls[0].tier, initial, '先投出手上这颗');
 eq(G.state.pending, 10, '所选水果接着出现在手上');
@@ -288,37 +300,34 @@ ok(large.tier === 9 && large.y >= large.rb, '大号水果从场内投放');
 els.nextBtn.click();
 els.pieces.children[10].click();
 els.nextBtn.click();
-els.pieces.children[11].click();
-eq(G.state.next, 11, '可选奶粉');
-els.nextBtn.click();
 els.pickRandom.click();
 ok(G.state.next <= 4 && G.state.next !== G.state.pending, '随机选择遵循普通规则');
 els.nextBtn.click();
 G.reset();
-ok(!els.picker.open && els.pickNext.hidden && els.nextBtn.disabled, '重开关掉选果并隐藏入口');
+ok(!els.picker.open && !G.state.assisted, '重开关掉选果');
 
 console.log('\n[I] 超级磁铁与幸运雨');
-const hotkey = code => winListeners.keydown({ code });
-const unlock = () => {
+const fresh = () => {
   G.reset();
-  for (let i = 0; i < 5; i++) scoreBtn.click();
   advance(150);
 };
 hotkey('KeyM');
 hotkey('KeyJ');
 advance(2);
-ok(els.powers.hidden && !els.magnetBtn.disabled && !G.state.balls.length, '普通局不响应技能快捷键');
-unlock();
+ok(!els.magnetBtn.disabled && !G.state.balls.length, '未购买时不响应技能快捷键');
+max('magnet');
+max('rain');
+fresh();
 const left = G.makeBall(50, 480, 1), right = G.makeBall(370, 480, 1);
 const odd = G.makeBall(210, 100, 3);
 G.state.balls = [left, right, odd];
 hotkey('KeyM');
 advance(1);
-ok(!els.powers.hidden && els.magnetBtn.disabled && !els.rainBtn.disabled, '磁铁与幸运雨独立蓄力');
+ok(els.magnetBtn.disabled && !els.rainBtn.disabled, '磁铁与幸运雨独立蓄力');
 ok(left.vx > 0 && right.vx < 0 && odd.vx === 0, '磁铁跨场吸引同级角色，不吸引不同等级');
 advance(24);
 eq(G.state.score, 3, '远距离配对通过真实碰撞合成');
-unlock();
+fresh();
 const initialNext = G.state.next;
 G.state.pending = 10;
 els.rainBtn.click();
@@ -347,9 +356,9 @@ advance(1);
 ok(els.rainBtn.disabled && els.magnetBtn.disabled, '冷却后能再次同时触发');
 G.reset();
 advance(300);
-ok(els.powers.hidden && !G.state.balls.length && !els.magnetBtn.disabled && !els.rainBtn.disabled,
+ok(!G.state.balls.length && !els.magnetBtn.disabled && !els.rainBtn.disabled,
    '重开清除未落下的雨和磁铁效果');
-unlock();
+fresh();
 G.state.balls = [G.makeBall(100, 82, 7), G.makeBall(315, 82, 8)];
 hotkey('KeyJ');
 advance(1);
@@ -357,7 +366,7 @@ eq(G.state.balls.length, 2, '顶部堵塞则跳过该波');
 const savedCalls = gameOverCalls;
 G.gameOver();
 advance(60);
-ok(els.powers.hidden && gameOverCalls === savedCalls, '结算收起技能，不上榜');
+ok(gameOverCalls === savedCalls, '技能局结算不上榜');
 
 console.log('\n[J] 连续雨与无敌模式');
 G.reset();
@@ -365,8 +374,10 @@ const s = G.state;
 const rainMass = () => s.balls.reduce((mass, b) => mass + 2 ** b.tier, 0);
 hotkey('KeyG');
 hotkey('KeyC');
-ok(els.modes.hidden && !s.godMode && !s.autoRain, '普通模式屏蔽两种开关');
-unlock();
+ok(!s.godMode && !s.autoRain, '未购买时屏蔽两种开关');
+fund('autoRain');
+fund('godMode');
+fresh();
 s.pending = 2;
 const queue = s.next;
 els.autoRainBtn.click();
@@ -385,14 +396,14 @@ hotkey('KeyC');
 advance(1);
 eq(rainMass(), 56, '重新开启立即下雨');
 G.gameOver();
-ok(!s.autoRain && els.modes.hidden, '结束时停雨');
+ok(!s.autoRain, '结束时停雨');
 
-unlock();
-els.powers.parentElement = els.stage;
+fresh();
+
 els.godBtn.click();
 ok(s.godMode && !s.autoRain, '无敌模式独立开启');
 for (let i = 0; i < 12; i++) {
-  s.pending = [11, 9, 8, 10][i % 4];
+  s.pending = [10, 9, 8, 7][i % 4];
   s.aimX = i % 2 ? 170 : 250;
   G.tryDrop();
   advance(52);
@@ -412,7 +423,7 @@ hotkey('KeyG');
 ok(!s.over && s.cameraTop < 0 && !s.godMode, '关闭无敌不会立即压缩堆叠');
 advance(250);
 ok(s.over, '关闭无敌后恢复越线判负');
-unlock();
+fresh();
 hotkey('KeyG');
 s.cameraTop = -800;
 advance(280);
@@ -420,8 +431,38 @@ eq(s.cameraTop, 0, '清空后镜头回到原比例');
 hotkey('KeyC');
 G.reset();
 advance(90);
-ok(!s.godMode && !s.autoRain && !s.balls.length && !s.cameraTop && els.modes.hidden,
+ok(!s.godMode && !s.autoRain && !s.balls.length && !s.cameraTop,
    '重开清除无敌、连续雨和缩放');
+
+console.log('\n[K] 交换、救援和连击');
+fund('swap');
+const before = [s.pending, s.next];
+hotkey('KeyX');
+ok(s.assisted && s.pending === before[1] && s.next === before[0], '交换手上与队列');
+els.swapBtn.click();
+eq(s.pending, before[1], '冷却期间不能换回');
+G.reset();
+fund('net');
+els.netBtn.click();
+ok(s.net && !s.assisted, '未触发救援仍可上榜');
+s.balls = [ball(600), ball(110)];
+G.gameOver();
+ok(s.assisted && !s.over && !s.net && s.balls.length === 1 && s.savesUsed === 1, '自动救援清顶部并消耗一次机会');
+hotkey('KeyB');
+G.gameOver();
+ok(s.over, '机会用尽后正常判负');
+G.reset();
+fund('combo');
+fund('merge');
+const balance = shop.coins;
+G.addScore(3);
+G.addScore(3);
+eq(shop.coins - balance, 14, '合成加倍、第二次连击奖励两星币');
+advance(160);
+G.addScore(3);
+eq(shop.coins - balance, 20, '超时后连击重置');
+eq(s.roundCoins, 20, '本局奖励仅包括投放与合成');
+ok(!s.assisted && s.score === 9 && s.savesUsed === 0, '收益强化不改变得分和排名资格，救援次数重置');
 
 console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

@@ -27,10 +27,10 @@
   const REST_SPEED = 140;    // 线上方且速度低于它才算“卡住”（被弹飞路过的不算）
   const REST_SPEED2 = REST_SPEED * REST_SPEED;
 
-  const MAX_BONUS = 500;     // 两只奶粉相撞的奖励分
+  const MAX_BONUS = 500;     // 两只神奶蛙相撞的奖励分
                              // （原来是 100 —— 合出全游戏最难的东西只给 100 分，太寒酸；
                              //  而且它同时清掉两块最大的水果、相当于救一条命，值这个价）
-  const MAX_MERGE_GIVES_REVIVE = true;  // 两只奶粉一起炸掉时，额外送一枚复活币
+  const MAX_MERGE_GIVES_REVIVE = true;  // 两只神奶蛙一起炸掉时，额外送一枚复活币
   const FREEZE_MS = 130;     // 清场时的定格，让这一下有重量
   const REVIVE_STEP = 2000;  // 每累计多少分，发一枚复活币
   const MERGE_PAD = 0.8;     // 合成判定的接触容差（px）
@@ -71,14 +71,12 @@
     { name: '半奶蛙', r: 108, c1: '#ff9d78', c2: '#c23a2c', line: 'rgba(120,24,16,.32)',
       file: 'assets/fruits/10-halfmelon.webp', pc1: '#ccab68', pc2: '#9c8047' },
     { name: '神奶蛙', r: 124, c1: '#7ce878', c2: '#1c8a33', line: 'rgba(12,70,24,.4)',
-      file: 'assets/fruits/11-watermelon.webp', pc1: '#eece9b', pc2: '#c0a271' },
-    { name: '奶粉',   r: 138, c1: '#ffb8c8', c2: '#d4577d', line: 'rgba(150,40,84,.36)',
-      file: 'assets/fruits/12-naifen.webp',    pc1: '#ffb4cc', pc2: '#e35480' }
+      file: 'assets/fruits/11-watermelon.webp', pc1: '#eece9b', pc2: '#c0a271' }
   ];
   const MAX_TIER = FRUITS.length - 1;
 
   /* 合成出 tier 的得分（三角数） */
-  const MERGE_SCORE = [0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66];
+  const MERGE_SCORE = [0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55];
 
   /* 新水果的掉落权重（越小越常见） */
   const SPAWN_TIERS = [0, 1, 2, 3, 4];
@@ -86,6 +84,14 @@
 
   const BEST_KEY = 'danaiwa.best.v1';
   const MUTE_KEY = 'danaiwa.mute.v1';
+  function readSetting(key) {
+    try { return localStorage.getItem(key); }
+    catch { return null; }
+  }
+  function saveSetting(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch { /* 浏览器禁止存储时，仍可在本次会话中游玩。 */ }
+  }
 
   /* ---------------------------------------------------------
    *  DOM
@@ -94,22 +100,25 @@
   const canvas    = document.getElementById('game');
   const ctx       = canvas.getContext('2d');
   const stage     = document.getElementById('stage');
-  const scoreBtn  = document.getElementById('scoreBtn');
-  const scoreLabel = document.getElementById('scoreLabel');
+  const shop = window.Workshop;
+  const swapBtn = document.getElementById('swapBtn');
+  const netBtn = document.getElementById('netBtn');
+  const shakeBtn = document.getElementById('shakeBtn');
+  const helpDialog = document.getElementById('helpDialog');
+  const shopDialog = document.getElementById('shopDialog');
+  const roundStatus = document.getElementById('roundStatus');
+  const hint = document.getElementById('hint');
   const scoreEl   = document.getElementById('score');
   const bestEl    = document.getElementById('best');
   const finalScoreEl = document.getElementById('finalScore');
   const finalBestEl  = document.getElementById('finalBest');
   const nextCanvas = document.getElementById('next');
-  const powers = document.getElementById('powers');
-  const modes = document.getElementById('modes');
   const godBtn = document.getElementById('godBtn');
   const autoRainBtn = document.getElementById('autoRainBtn');
   const magnetBtn = document.getElementById('magnetBtn');
   const rainBtn = document.getElementById('rainBtn');
   const nextBtn = document.getElementById('nextBtn');
   const pickNext = document.getElementById('pickNext');
-  const pickIcon = document.getElementById('pickIcon');
   const picker = document.getElementById('picker');
   const pickCurrent = document.getElementById('pickCurrent');
   const pickQueued = document.getElementById('pickQueued');
@@ -166,7 +175,7 @@
 
   const Sound = {
     ctx: null,
-    muted: localStorage.getItem(MUTE_KEY) === '1',
+    muted: readSetting(MUTE_KEY) === '1',
 
     ensure() {
       if (this.ctx) return this.ctx;
@@ -242,12 +251,18 @@
     particles: [],
     floats: [],
     score: 0,
-    best: Number(localStorage.getItem(BEST_KEY) || 0),
+    best: Number(readSetting(BEST_KEY) || 0),
     pending: 0,
     next: 0,
     ready: true,
     cooldown: 0,
     aimX: W / 2,
+    assisted: false,
+    net: false,
+    savesUsed: 0,
+    roundCoins: 0,
+    chainTime: 0,
+    chain: 0,
     godMode: false,
     autoRain: false,
     cameraTop: 0,
@@ -324,15 +339,6 @@
     return H / (H - state.cameraTop);
   }
 
-  function toolbarHeight() {
-    return powers.parentElement === stage ? 55 * view.dpr / view.scale : 0;
-  }
-
-  function spawnTop() {
-    if (!state.godMode && state.cameraTop === 0) return 0;
-    return state.cameraTop + toolbarHeight() / zoom();
-  }
-
   function fitPile(dt) {
     let highest = H, limit = 0;
     for (const b of state.balls) {
@@ -342,8 +348,7 @@
       if (b.landed && Math.abs(b.vy) < REST_SPEED && b.contacts) highest = Math.min(highest, edge);
     }
     const room = Math.max(DANGER_Y + 30, dropOffset(state.pending) + FRUITS[state.pending].r + 20);
-    const usable = 1 - toolbarHeight() / H;
-    const target = Math.min(0, H - (H - highest + room) / usable);
+    const target = Math.min(0, highest - room);
     const delta = target - state.cameraTop;
     // 向上扩展快，消除后的回收慢。任何时候都不能裁掉堆顶。
     const speed = delta < 0 ? 10 : 1.8;
@@ -572,28 +577,58 @@
     b.sqA = Math.atan2(ny, nx);
   }
 
-  /* 连点分数五次，解锁本局的自由模式。 */
+  /* 升级永久保留，只有实际使用技能才切换为不计排名的本局。 */
   const SHAKE_TIME = 0.65;
   const SETTLE_TIME = 1;
-  const RECHARGE = 2.4;
-  const shake = { taps: 0, start: 0, unlocked: false, remaining: 0, combo: 0 };
-
-  const magnet = { button: magnetBtn, duration: 3, cooldown: 5, remaining: 0 };
-  const rain = { button: rainBtn, duration: 2.4, cooldown: 5, remaining: 0, wave: 0, tier: 0 };
+  const shake = { key: 'shake', button: shakeBtn, duration: SHAKE_TIME + SETTLE_TIME, cooldown: 0, remaining: 0, combo: 0 };
+  const magnet = { key: 'magnet', button: magnetBtn, duration: 3, cooldown: 0, remaining: 0 };
+  const rain = { key: 'rain', button: rainBtn, duration: 2.4, cooldown: 0, remaining: 0, wave: 0, tier: 0 };
+  const swap = { key: 'swap', button: swapBtn, duration: 0, cooldown: 0, remaining: 0 };
   const lanes = [110, 310, 160, 260];
   const RAIN_INTERVAL = 0.42;
   let rainDelay = 0;
   let rainLane = 0;
 
+  function pauseOpen() {
+    return picker.open || shopDialog.open || helpDialog.open;
+  }
+
+  function canUse(key) {
+    if (state.over || pauseOpen()) return false;
+    if (shop.level(key)) return true;
+    shop.show(key);
+    return false;
+  }
+
+  function assist() {
+    state.assisted = true;
+    overlayEl.classList.add('assisted');
+    roundStatus.textContent = '技能局 · 不上榜';
+  }
+
   function paintModes() {
-    modes.hidden = !shake.unlocked || state.over;
+    netBtn.setAttribute('aria-pressed', String(state.net));
+    netBtn.setAttribute('data-left', String(shop.value('net') - state.savesUsed));
     godBtn.setAttribute('aria-pressed', String(state.godMode));
     autoRainBtn.setAttribute('aria-pressed', String(state.autoRain));
+    hint.hidden = state.over || state.balls.length > 0 || state.score > 0 || state.autoRain;
+  }
+
+  function announcePower(text) {
+    state.floats = state.floats.filter(f => !f.announcement);
+    state.floats.push({ x: W / 2, y: 156, hud: true, announcement: true, text, life: 0.85 });
   }
 
   function toggleMode(mode) {
-    if (!shake.unlocked || state.over || picker.open) return;
-    if (mode === 'godMode') {
+    if (!canUse(mode)) return;
+    if (mode !== 'net') assist();
+    if (mode === 'net') {
+      if (state.savesUsed >= shop.value('net')) {
+        announcePower('本局救援次数已用完');
+        return;
+      }
+      state.net = !state.net;
+    } else if (mode === 'godMode') {
       state.godMode = !state.godMode;
       state.danger = false;
       for (const b of state.balls) b.overTime = 0;
@@ -604,10 +639,8 @@
     }
     paintModes();
     const enabled = state[mode];
-    const label = mode === 'godMode' ? '无敌模式' : '连续雨';
-    state.floats = state.floats.filter(f => f.mode !== mode);
-    state.floats.push({ x: W / 2, y: mode === 'godMode' ? 156 : 190, hud: true, mode,
-      text: label + (enabled ? '已开启' : '已关闭'), life: 0.85 });
+    const label = shop.catalog[mode].name;
+    announcePower(label + (enabled ? '已开启' : '已关闭'));
     Sound.tone(enabled ? 440 : 660, enabled ? 880 : 330, 0.18, 0.08, 'triangle');
     haptic(18);
   }
@@ -615,33 +648,48 @@
   const fieldLines = [];
 
   function active(power) {
-    return power.remaining > power.cooldown - power.duration;
+    return power.remaining > 0 && power.remaining > power.cooldown - power.duration;
   }
 
   function comboActive() {
-    return state.autoRain || shake.remaining > 0 || active(magnet) || active(rain);
+    return state.autoRain || active(shake) || active(magnet) || active(rain);
   }
 
   function paintPower(power) {
     power.button.disabled = power.remaining > 0;
     power.button.setAttribute('data-active', String(active(power)));
-    power.button.style.backgroundSize = (100 * (1 - power.remaining / power.cooldown)) + '% 100%';
+    const time = Math.ceil(power.remaining);
+    power.button.setAttribute('data-time', time ? time + 's' : '');
+    power.button.style.backgroundSize = (time ? 100 * (1 - power.remaining / power.cooldown) : 100) + '% 100%';
+  }
+
+  function swapPieces() {
+    if (swap.remaining > 0 || !canUse('swap')) return;
+    assist();
+    swap.remaining = swap.cooldown = shop.value('swap');
+    [state.pending, state.next] = [state.next, state.pending];
+    drawNext();
+    paintPower(swap);
+    Sound.merge(1);
+    haptic(10);
   }
 
   function startPower(power) {
-    if (!shake.unlocked || state.over || picker.open || power.remaining > 0) return;
+    if (power.remaining > 0 || !canUse(power.key)) return;
+    assist();
+    power.cooldown = shop.value(power.key);
     if (!comboActive()) shake.combo = 0;
     power.remaining = power.cooldown;
     paintPower(power);
     for (const b of state.balls) b.overTime = 0;
     if (power === rain) {
+      hint.hidden = true;
       rain.wave = 0;
       // 一轮四对使用同一等级，限制体积，避免高等级角色瞬间填满棋盘。
       rain.tier = Math.min(state.pending, 2);
     }
     const pulling = power === magnet;
-    state.floats.push({ x: W / 2, y: pulling ? 156 : 190, hud: true,
-      text: pulling ? '超级磁铁！' : '幸运雨！', life: 0.85 });
+    announcePower(pulling ? '超级磁铁！' : '幸运雨！');
     Sound.tone(pulling ? 165 : 523, pulling ? 660 : 1047, 0.32, 0.09, 'triangle');
     haptic(pulling ? [20, 40, 20] : 30);
   }
@@ -649,7 +697,7 @@
   function rainPair(wave, tier) {
     const r = FRUITS[tier].r * shapeOf(tier).rb;
     const offset = r + 17;
-    const y = spawnTop() + r + 6;
+    const y = state.cameraTop + r + 6;
     // 顶部被占时改道；整排都堵住时跳过这一波，不在其他角色体内生成。
     for (let i = 0; i < lanes.length; i++) {
       const x = lanes[(wave + i) % lanes.length];
@@ -657,6 +705,7 @@
       for (const side of [-1, 1]) {
         const px = x + side * offset;
         state.balls.push(makeBall(px, y, tier, -side * 92, 150));
+        hint.hidden = true;
         burst(px, y, tier, 8, 105);
       }
       const note = [523, 659, 784, 1047][wave];
@@ -688,7 +737,7 @@
   }
 
   function updatePowers(dt) {
-    for (const power of [magnet, rain]) {
+    for (const power of [magnet, rain, swap]) {
       if (power.remaining <= 0) continue;
       power.remaining = Math.max(0, power.remaining - dt);
       paintPower(power);
@@ -726,22 +775,12 @@
     ctx.restore();
   }
 
-  function paintShake() {
-    const charging = shake.remaining > 0;
-    paintModes();
-    powers.hidden = pickNext.hidden = nextBtn.disabled = !shake.unlocked || state.over;
-    scoreLabel.textContent = !shake.unlocked ? '分数' : charging ? '蓄力中' : '摇一摇 ∞';
-    scoreBtn.classList[shake.unlocked ? 'add' : 'remove']('unlocked');
-    scoreBtn.classList[charging ? 'add' : 'remove']('charging');
-    scoreBtn.setAttribute('aria-disabled', String(charging || state.over));
-    scoreBtn.title = shake.unlocked ? '摇一摇 (S) · 本局不计入最高分和排行榜' : '';
-  }
-
   function startShake() {
-    if (!shake.unlocked || shake.remaining > 0 || state.over || state.freeze > 0) return;
+    if (shake.remaining > 0 || state.freeze > 0 || !canUse('shake')) return;
+    assist();
     if (!comboActive()) shake.combo = 0;
-    shake.remaining = RECHARGE;
-    paintShake();
+    shake.remaining = shake.cooldown = shop.value('shake');
+    paintPower(shake);
     canvas.classList.add('shaking');
     for (const b of state.balls) {
       const lift = Math.sqrt(24 / b.r);
@@ -755,7 +794,7 @@
 
   function updateShake(dt) {
     shake.remaining = Math.max(0, shake.remaining - dt);
-    const t = RECHARGE - shake.remaining;
+    const t = shake.cooldown - shake.remaining;
     if (t < SHAKE_TIME) {
       const push = 11500 * Math.cos(t * Math.PI * 10) * (1 - t / SHAKE_TIME);
       for (const b of state.balls) b.vx += push * dt * Math.sqrt(24 / b.r);
@@ -763,7 +802,7 @@
       canvas.classList.remove('shaking');
       if (t < SHAKE_TIME + SETTLE_TIME && !active(magnet)) attractMatches(dt, false);
     }
-    if (!shake.remaining) paintShake();
+    paintPower(shake);
   }
 
   function processMerges(merges) {
@@ -782,7 +821,7 @@
       }
 
       if (tier >= MAX_TIER) {
-        /* 两只奶粉 → 一起炸掉，拿一大笔奖励分（外加一枚复活币）。
+        /* 两只神奶蛙 → 一起炸掉，拿一大笔奖励分（外加一枚复活币）。
            注意：它同时清掉了两块最大的水果，是后期唯一的泄压阀，不能取消。
            分数的飘字不用 addScore 那个普通的，下面单独给了「大字 +500」。 */
         addScore(MAX_BONUS);
@@ -792,7 +831,7 @@
         haptic(70);
         state.flash = 1.4;                    // 比普通合成更亮的全屏闪
         state.freeze = FREEZE_MS / 1000;      // 定格一下，让这一下有重量
-        state.floats.push({ x: mx, y: my - 74, text: '两个奶粉 💥', life: 1.6 });
+        state.floats.push({ x: mx, y: my - 74, text: '两个神奶蛙 💥', life: 1.6 });
         state.floats.push({ x: mx, y: my - 16, text: '+' + MAX_BONUS, life: 2.2, big: true });
         if (MAX_MERGE_GIVES_REVIVE) {
           state.revives++;
@@ -884,9 +923,17 @@
 
   function addScore(n, x, y, text) {
     state.score += n;
-    if (!shake.unlocked && state.score > state.best) {
+    state.chain = state.chainTime > 0 ? Math.min(5, state.chain + 1) : 0;
+    state.chainTime = 2.5;
+    state.roundCoins += shop.earn('merge', n, state.chain);
+    if (state.chain && shop.level('combo')) {
+      state.floats = state.floats.filter(f => !f.chain);
+      state.floats.push({ x: W / 2, y: 264, hud: true, chain: true, life: 1,
+        text: '连击奖励 +' + state.chain * shop.value('combo') + ' 星币' });
+    }
+    if (!state.assisted && state.score > state.best) {
       state.best = state.score;
-      localStorage.setItem(BEST_KEY, String(state.best));
+      saveSetting(BEST_KEY, String(state.best));
       bestEl.textContent = state.best;
     }
     scoreEl.textContent = state.score;
@@ -923,17 +970,19 @@
   }
 
   function dropY(tier) {
-    return spawnTop() + dropOffset(tier);
+    return state.cameraTop + dropOffset(tier);
   }
 
   function tryDrop() {
-    if (state.over || picker.open || !state.ready) return;
+    if (state.over || pauseOpen() || !state.ready) return;
     const tier = state.pending;
     const [lo, hi] = aimLimit(tier);
     const x = clamp(state.aimX, lo, hi);
 
     const ball = makeBall(x, dropY(tier), tier, 0, 130);
     state.balls.push(ball);
+    hint.hidden = true;
+    state.roundCoins += shop.earn('tap');
 
     state.ready = false;
     state.cooldown = DROP_MS / 1000;
@@ -980,7 +1029,7 @@
     if (overPanelEl) overPanelEl.hidden = false;
     if (overlayEl) overlayEl.classList.add('show');
     /* 交给排行榜模块（没加载也不影响） */
-    if (!shake.unlocked && window.DanaiwaBoard && window.DanaiwaBoard.onGameOver) {
+    if (!state.assisted && window.DanaiwaBoard && window.DanaiwaBoard.onGameOver) {
       window.DanaiwaBoard.onGameOver(state.score);
     }
   }
@@ -996,10 +1045,24 @@
 
   function gameOver() {
     if (state.godMode) return;
+    if (state.net && state.savesUsed < shop.value('net')) {
+      assist();
+      state.savesUsed++;
+      state.net = state.savesUsed < shop.value('net');
+      state.balls = state.balls.filter(b => b.y - b.r >= DANGER_Y + 6);
+      for (const b of state.balls) b.overTime = 0;
+      state.danger = false;
+      state.flash = 0.6;
+      state.floats.push({ x: W / 2, y: 240, hud: true, life: 1, big: true, text: '救援成功！' });
+      paintModes();
+      Sound.bonus();
+      return;
+    }
     state.autoRain = false;
     state.over = true;
-    paintShake();
+    paintModes();
     finalScoreEl.textContent = state.score;
+    document.getElementById('roundCoins').textContent = state.roundCoins.toLocaleString('zh-CN');
     finalBestEl.textContent = state.best;
     Sound.over();
     if (state.revives > 0) { askRevive(); return; }
@@ -1033,7 +1096,7 @@
     state.danger = false;
     state.ready = true;
     state.cooldown = 0;
-    paintShake();
+    paintModes();
     state.flash = 0.6;               // 闪一下，让玩家知道救回来了
     if (revivePromptEl) revivePromptEl.hidden = true;
     if (overlayEl) overlayEl.classList.remove('show');
@@ -1059,16 +1122,21 @@
     state.reviveGiven = 0;
     state.freeze = 0;
     if (picker.open) picker.close();
-    shake.taps = 0;
-    shake.unlocked = false;
+    state.net = state.assisted = false;
+    state.roundCoins = 0;
+    state.savesUsed = state.chainTime = state.chain = 0;
+    swap.remaining = 0;
+    paintPower(swap);
+    roundStatus.textContent = '普通局';
     shake.remaining = 0;
     magnet.remaining = rain.remaining = 0;
     fieldLines.length = 0;
+    paintPower(shake);
     paintPower(magnet);
     paintPower(rain);
     canvas.classList.remove('shaking');
     overlayEl.classList.remove('assisted');
-    paintShake();
+    paintModes();
     state.pending = pickSpawnTier();
     state.next = pickSpawnTier(state.pending);
     if (overlayEl) overlayEl.classList.remove('show');
@@ -1393,8 +1461,6 @@
 
   /* 面板中的“下一个” */
   function drawNext() {
-    powers.classList[state.pending >= 8 ? 'add' : 'remove']('large-piece');
-    pickIcon.src = FRUITS[state.next].file;
     const w = nextCanvas.width;
     const h = nextCanvas.height;
     nextCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1412,24 +1478,20 @@
     chainCtx.setTransform(1, 0, 0, 1, 0, 0);
     chainCtx.clearRect(0, 0, cw, ch);
 
-    const slot = cw / FRUITS.length;
-    const r = slot * 0.36;
-    const cy = ch * 0.5;
-
-    for (let i = 0; i < FRUITS.length; i++) {
-      const x = slot * (i + 0.5);
-      drawFruit(chainCtx, x, cy, r, i, 0, 1);
-      if (i < FRUITS.length - 1) {
-        chainCtx.save();
-        chainCtx.globalAlpha = 0.45;
-        chainCtx.fillStyle = '#b08a68';
-        chainCtx.font = '600 ' + Math.round(ch * 0.2) + 'px system-ui, sans-serif';
-        chainCtx.textAlign = 'center';
-        chainCtx.textBaseline = 'middle';
-        chainCtx.fillText('›', x + slot * 0.5, cy);
-        chainCtx.restore();
-      }
-    }
+    const columns = Math.ceil(FRUITS.length / 2);
+    const slot = cw / columns;
+    chainCtx.fillStyle = '#bc905e';
+    chainCtx.font = '600 35px system-ui, sans-serif';
+    chainCtx.textAlign = 'center';
+    chainCtx.textBaseline = 'middle';
+    FRUITS.forEach((fruit, i) => {
+      const row = Math.floor(i / columns);
+      const count = Math.min(columns, FRUITS.length - row * columns);
+      const x = (i % columns + .5 + (columns - count) / 2) * slot;
+      const y = ch * (.25 + row * .5);
+      drawFruit(chainCtx, x, y, slot * .37, i, 0, 1);
+      if (i % columns < count - 1) chainCtx.fillText('›', x + slot * .5, y);
+    });
   }
 
   /* ---------------------------------------------------------
@@ -1454,12 +1516,12 @@
     }
     if (guard >= 5) acc = 0;
 
-    render(picker.open ? 0 : dt);
+    render(pauseOpen() ? 0 : dt);
     requestAnimationFrame(frame);
   }
 
   function update(dt) {
-    if (picker.open) return;
+    if (pauseOpen()) return;
     /* 清场命中定格：世界停一下，但画面照常重绘 */
     if (state.freeze > 0) { state.freeze = Math.max(0, state.freeze - dt); return; }
 
@@ -1471,14 +1533,15 @@
     }
 
     if (shake.remaining > 0) updateShake(dt);
-    if (state.autoRain || magnet.remaining > 0 || rain.remaining > 0) updatePowers(dt);
+    state.chainTime = Math.max(0, state.chainTime - dt);
+    if (state.autoRain || magnet.remaining > 0 || rain.remaining > 0 || swap.remaining > 0) updatePowers(dt);
 
     /* 物理：子步细分，保证小水果不被穿透 */
     const sub = dt / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) stepPhysics(sub);
 
     if (state.godMode || state.cameraTop < 0) fitPile(dt);
-    if (!state.godMode && !active(magnet) && !active(rain) && shake.remaining <= RECHARGE - SHAKE_TIME - SETTLE_TIME) {
+    if (!state.godMode && !active(magnet) && !active(rain) && !active(shake)) {
       checkGameOver(dt);
     }
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.2);
@@ -1496,7 +1559,7 @@
     /* 定格期间把特效的 dt 也压成 0，让它跟世界一起停住 */
     drawEffects(state.freeze > 0 ? 0 : dt);
     ctx.restore();
-    if (pickNext.hidden) drawTopPreview();
+    drawTopPreview();
 
     if (state.flash > 0) {
       ctx.save();
@@ -1520,11 +1583,6 @@
   /* 触屏是「拖动瞄准、松手投放」——手指不会挡住落点，也方便微调；
      鼠标保持「移动瞄准、按下即投」的桌面手感。 */
   let touchAiming = false;
-
-  // 按技能和选角按钮不能同时触发棋盘投放。
-  for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
-    powers.addEventListener(type, e => e.stopPropagation());
-  }
 
   stage.addEventListener('pointermove', (e) => {
     if (state.over) return;
@@ -1579,7 +1637,8 @@
   }
 
   function choosePiece(tier) {
-    if (!picker.open || !shake.unlocked || state.over) return;
+    if (!picker.open || !shop.level('pick') || state.over || tier >= shop.value('pick')) return;
+    assist();
     const other = pickSlot === 'next' ? state.pending : state.next;
     state[pickSlot] = tier === null ? pickSpawnTier(other) : tier;
     drawNext();
@@ -1589,7 +1648,7 @@
   }
 
   function openPicker(event) {
-    if (!shake.unlocked || state.over || picker.open || touchAiming) return;
+    if (touchAiming || !canUse('pick')) return;
     if (event && event.detail) event.currentTarget.blur();
     if (!choices.length) {
       for (const [tier, fruit] of FRUITS.entries()) {
@@ -1598,12 +1657,13 @@
         const icon = document.createElement('img');
         icon.src = fruit.file;
         icon.alt = '';
-        btn.append(icon, 'Lv. ' + (tier + 1) + (tier === MAX_TIER ? ' ' + fruit.name : ''));
+        btn.append(icon, 'Lv. ' + (tier + 1));
         btn.addEventListener('click', () => choosePiece(tier));
         choices.push(btn);
         pieces.append(btn);
       }
     }
+    choices.forEach((btn, tier) => { btn.disabled = tier >= shop.value('pick'); });
     selectSlot('next');
     picker.showModal();
     pickQueued.focus();
@@ -1612,7 +1672,7 @@
   for (const power of [magnet, rain]) {
     power.button.addEventListener('click', () => startPower(power));
   }
-  for (const [button, mode] of [[godBtn, 'godMode'], [autoRainBtn, 'autoRain']]) {
+  for (const [button, mode] of [[godBtn, 'godMode'], [autoRainBtn, 'autoRain'], [netBtn, 'net']]) {
     button.addEventListener('click', e => {
       if (e.detail) button.blur();
       toggleMode(mode);
@@ -1625,35 +1685,15 @@
   pickQueued.addEventListener('click', () => selectSlot('next'));
   document.getElementById('pickerClose').addEventListener('click', () => picker.close());
 
-  scoreBtn.addEventListener('click', (e) => {
-    if (e.detail) scoreBtn.blur();
-    if (state.over || state.freeze > 0) return;
-    if (!shake.unlocked) {
-      const now = performance.now();
-      if (!shake.taps || now - shake.start > 2000) {
-        shake.start = now;
-        shake.taps = 0;
-      }
-      if (++shake.taps < 5) return;
-      shake.unlocked = true;
-      overlayEl.classList.add('assisted');
-      state.floats.push({ x: W / 2, y: 290, text: '自由模式！', life: 0.9, big: true });
-      state.floats.push({ x: W / 2, y: 348, text: '点分数摇一摇 · 点下一个换角色', life: 1.9 });
-      state.floats.push({ x: W / 2, y: 379, text: '本局不计排名', life: 1.9 });
-      Sound.bonus();
-    }
-    startShake();
-  });
-
+  swapBtn.addEventListener('click', swapPieces);
+  shakeBtn.addEventListener('click', startShake);
   window.addEventListener('keydown', (e) => {
-    if (picker.open || isTyping(e)) return;
-    if ([scoreBtn, nextBtn, pickNext, magnetBtn, rainBtn, godBtn, autoRainBtn].includes(e.target) &&
-        (e.code === 'Enter' || e.code === 'Space')) {
-      if (e.repeat) e.preventDefault();
-      return;
-    }
-    if (shake.unlocked && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
-        !document.querySelector('.modal.show')) {
+    if (pauseOpen() || isTyping(e) || document.querySelector?.('.modal.show')) return;
+    if (e.target?.tagName === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!e.repeat) {
+      if (e.code === 'KeyX') swapPieces();
+      if (e.code === 'KeyB') toggleMode('net');
       if (e.code === 'KeyN') openPicker();
       if (e.code === 'KeyS') startShake();
       if (e.code === 'KeyM') startPower(magnet);
@@ -1677,18 +1717,15 @@
     }
   });
 
-  /* 音效按钮里是 <span class="ico"> + <span class="lbl">，只改这两块文字 */
   function paintSoundBtn() {
-    const ico = soundBtn.querySelector('.ico');
     const lbl = soundBtn.querySelector('.lbl');
-    if (ico) ico.textContent = Sound.muted ? '🔇' : '🔊';
-    if (lbl) lbl.textContent = Sound.muted ? '音效关' : '音效开';
+    if (lbl) lbl.textContent = Sound.muted ? '静音' : '音效';
     soundBtn.setAttribute('aria-pressed', String(!Sound.muted));
   }
 
   soundBtn.addEventListener('click', () => {
     Sound.muted = !Sound.muted;
-    localStorage.setItem(MUTE_KEY, Sound.muted ? '1' : '0');
+    saveSetting(MUTE_KEY, Sound.muted ? '1' : '0');
     paintSoundBtn();
     if (!Sound.muted) Sound.merge(1);
   });
@@ -1764,16 +1801,6 @@
    * ------------------------------------------------------- */
 
   function boot() {
-    // 手机横屏时把技能挪到侧栏，避免遮挡准星。
-    if (window.matchMedia) {
-      const landscape = window.matchMedia('(max-width: 860px) and (orientation: landscape)');
-      const placePowers = () => {
-        if (landscape.matches) document.querySelector('.panel').prepend(powers);
-        else stage.insertBefore(powers, overlayEl);
-      };
-      landscape.addEventListener('change', placePowers);
-      placePowers();
-    }
     resizeCanvas();
     if (window.ResizeObserver) {
       new ResizeObserver(resizeCanvas).observe(stage);

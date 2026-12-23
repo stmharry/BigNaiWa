@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-把 src/ 里 1..12 的原始图统一成游戏用的素材：
+把 src/ 里 1..11 的原始图统一成游戏用的素材：
   · 统一尺寸 512x512、统一 PNG(RGBA)、透明背景
   · 主体按“最长边 = 92% 画布”等比缩放并居中
   · 自动抠底：从四边向内区域生长 + 饱和度/亮度闸门（浅底防漏、深底反向）
@@ -25,7 +25,7 @@ FILL = 0.92           # 主体最长边占画布比例
 MAX_ITER = 4000
 
 TIERS = ["grape", "cherry", "orange", "lemon", "kiwi",
-         "tomato", "peach", "pineapple", "coconut", "halfmelon", "watermelon", "naifen"]
+         "tomato", "peach", "pineapple", "coconut", "halfmelon", "watermelon"]
 
 # 每张图的抠底参数：tol = 相邻像素色差阈值
 #   浅色背景 → 用饱和度闸门 sat_max（更高饱和度的像素不许当背景）
@@ -44,7 +44,6 @@ CFG = {
     9:  dict(tol=10, sat_max=0.10, val_min=246),
     10: dict(tol=10, sat_max=0.10),
     11: dict(tol=10, lum_min=0.62),
-    12: dict(tol=16, sat_max=0.13, val_min=228),
 }
 
 

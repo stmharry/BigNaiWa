@@ -43,7 +43,8 @@ function makeEl(id) {
   return el;
 }
 const els = {};
-['game', 'stage', 'overlay', 'scoreBtn', 'scoreLabel', 'score',
+['game', 'stage', 'overlay', 'shopDialog', 'helpDialog', 'roundStatus', 'roundCoins', 'hint',
+ 'shakeBtn', 'netBtn', 'swapBtn', 'score',
  'powers', 'magnetBtn', 'rainBtn', 'modes', 'godBtn', 'autoRainBtn',
  'picker', 'pickRandom', 'pickerClose', 'pickCurrent', 'pickQueued', 'pieces', 'nextBtn', 'pickNext', 'pickIcon', 'best', 'finalScore', 'finalBest',
  'next', 'chain', 'soundBtn', 'resetBtn', 'restartBtn'].forEach(id => els[id] = makeEl(id));
@@ -74,9 +75,10 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(root, 'v1', 'assets', 'fruits', 'parts.js'), 'utf8'),
                 sandbox, { filename: 'parts.js' });
+vm.runInContext(fs.readFileSync(path.join(root, 'v1', 'progress.js'), 'utf8'), sandbox, { filename: 'progress.js' });
 vm.runInContext(fs.readFileSync(path.join(root, 'v1', 'game.js'), 'utf8'), sandbox, { filename: 'game.js' });
 
-const H = 700, W = 420, WALL = 10, R = [17, 23, 31, 39, 48, 58, 69, 81, 94, 108, 124, 138];
+const H = 700, W = 420, WALL = 10, R = [17, 23, 31, 39, 48, 58, 69, 81, 94, 108, 124];
 const S = sandbox.__DNW__.state;
 const U = sandbox.__DNW__;
 const step = sandbox.__DNW__.stepPhysics;

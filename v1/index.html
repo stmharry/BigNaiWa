@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#fff3e0">
+<meta name="theme-color" content="#dff5ed">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="合成大奶娃">
-<meta name="description" content="合成大奶娃 · 纯前端小游戏：拖动瞄准、松手投放，相同的撞在一起合成更大的一只。">
+<meta name="description" content="合成大奶娃 · 纯前端小游戏：拖动瞄准、松手投放，合成赚星币，升级工坊，解锁技能。">
 <!-- ↓ Monetag 站点验证：把后台给的 meta 标签粘在下面这一行 ↓ -->
 
 <title>合成大奶娃</title>
@@ -16,9 +16,66 @@
 </head>
 <body>
 
-<main class="app">
-
-  <!-- ===== 游戏区 ===== -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#ffbc2c" stroke="#bc6616"/><circle cx="12" cy="12" r="8" fill="#ffda51" stroke="#fff290"/><path d="m12 5 2 4.1 4.6.6-3.4 3.3.8 4.6-4-2.1-4 2.1.8-4.6-3.4-3.3 4.6-.6Z" stroke="none" fill="#ce7516"/></symbol>
+  <symbol id="i-tap" viewBox="0 0 24 24"><path d="M8 13V5a2 2 0 1 1 4 0v5c2-2 3-1 4 0 2-1 3 0 3 1 2 0 3 1 2 5l-2 5H9l-6-8q0-3 3-2Z" fill="#ffe491"/><path d="M2 6h2m0-5 2 2M17 2l-2 2"/></symbol>
+  <symbol id="i-idle" viewBox="0 0 24 24"><path d="m3 10 4-7h10l4 7v10H3Z" fill="#ffe4a0"/><path d="M2 10h20l-3-7H5Z" fill="#f99766"/><path d="M8 4 7 10m9-6 1 6M9 20v-6h6v6"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="9" cy="14" r="7" fill="#ffd66b"/><path d="M9 11v6m-3-3h6M18 2l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="#fff"/></symbol>
+  <symbol id="i-combo" viewBox="0 0 24 24"><path d="M12 22C1 22 1 10 9 5c-1 4 1 5 1 5 4-5 3-9 3-9 11 7 11 21-1 21Z" fill="#ff8861"/><path d="M9 20q-2-3 3-8 6 7 1 9" fill="#ffe899"/></symbol>
+  <symbol id="i-shake" viewBox="0 0 24 24"><rect x="6.5" y="4" width="11" height="16" rx="4" transform="rotate(14 12 12)" fill="#ffca61"/><path d="M3 5 1 11m20 2-2 6M9 13q2 3 5 1"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M2 7h18l-4-4m4 4-4 4M22 17H4l4-4m-4 4 4 4" stroke-width="2.7"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M3 4v10a9 9 0 0 0 18 0V4h-6v10a3 3 0 0 1-6 0V4Z" fill="#bba2ff"/><path d="M3 8h6m6 0h6"/></symbol>
+  <symbol id="i-pick" viewBox="0 0 24 24"><path d="m3 3 6 18 3-7 7-3Z" fill="#fff"/><path d="m12 14 7 7M16 2v4m-2-2h4m3 3 1 1"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M5 14a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.6 3.6 0 1 1 18 14Z" fill="#bce7ff"/><path d="m7 17-1 2m6-2-2 4m7-4-1 2"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ff9273"/><circle cx="12" cy="12" r="4.5" fill="#fff"/><path d="m5 5 4 4m6 0 4-4M5 19l4-4m6 0 4 4"/></symbol>
+  <symbol id="i-autoRain" viewBox="0 0 24 24"><path d="M12 12C8 6 7 6 5 6a6 6 0 0 0 0 12c5 0 9-12 14-12a6 6 0 0 1 0 12c-2 0-3 0-7-6Z" transform="translate(2 1) scale(.84 .92)" stroke-width="3"/></symbol>
+  <symbol id="i-godMode" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5v6q0 6 8.5 10.5 8.5-4.5 8.5-10.5v-6Z" fill="#ffdb62"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3" fill="currentColor"/><path d="M7 10V7a5 5 0 0 1 10 0v3" stroke-width="3"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0ZM12 15v6m-5 0h10M6 5H2q0 7 6 7m10-7h4q0 7-6 7" fill="#ffcf55"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3ZM17 9q3 3 0 6m3-9q5 6 0 12"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v6h6M5 10a8 8 0 1 1 2 8"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3Z" fill="#ffbe76"/><path d="M8 9V6a4 4 0 0 1 8 0v3M9 14q3 4 6 0"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2"/></symbol>
+</svg>
+<div class="scenery" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="shell">
+  <header class="mast">
+    <h1><img src="assets/fruits/03-orange.webp" alt="">合成<span>大奶娃</span></h1>
+    <nav aria-label="游戏菜单">
+      <button id="boardBtn" aria-label="排行榜"><svg aria-hidden="true" class="symbol"><use href="#i-trophy"/></svg><span>排行榜</span></button>
+      <button id="helpBtn" aria-label="玩法说明"><svg aria-hidden="true" class="symbol"><use href="#i-help"/></svg><span>玩法</span></button>
+      <button id="soundBtn" aria-label="切换音效"><svg aria-hidden="true" class="symbol"><use href="#i-sound"/></svg><span class="lbl">音效</span></button>
+      <button id="resetBtn" aria-label="重开"><svg aria-hidden="true" class="symbol"><use href="#i-reset"/></svg><span>重开</span></button>
+    </nav>
+  </header>
+  <main class="app">
+    <aside class="dashboard">
+      <section class="wallet card">
+        <div class="balance"><div><svg aria-hidden="true" class="symbol"><use href="#i-coin"/></svg><strong id="coins">0</strong></div><span>星币余额</span></div>
+        <button type="button" id="mascot" aria-label="点击奶娃赚星币">
+          <span class="halo"></span>
+          <img src="assets/fruits/01-grape.png" draggable="false" alt="">
+          <b>点我赚星币</b>
+        </button>
+        <div class="rates">
+          <span>点击 / 投放<strong id="tapRate">+1</strong></span>
+          <span>自动收益<strong id="idleRate">0 / 秒</strong></span>
+        </div>
+        <button id="openShop" aria-haspopup="dialog"><svg aria-hidden="true" class="symbol"><use href="#i-bag"/></svg>升级<i id="available" hidden></i></button>
+      </section>
+      <section class="results card">
+        <div class="points"><span>本局得分</span><strong id="score" class="stat-value">0</strong><small id="roundStatus">普通局</small></div>
+        <div class="record"><svg aria-hidden="true" class="symbol"><use href="#i-trophy"/></svg>最高分 <strong id="best">0</strong></div>
+        <button type="button" id="nextBtn" aria-haspopup="dialog" title="下一个角色"><canvas id="next" width="160" height="160"></canvas>下一个</button>
+      </section>
+      <section class="evolution card">
+        <h2>合成路线 <span>11 级</span></h2>
+        <canvas id="chain" width="600" height="190" aria-label="角色合成顺序"></canvas>
+        <p>两只神奶蛙碰撞，获得 <b>500 分</b> 和一枚复活币</p>
+      </section>
+    </aside>
+    <div class="playfield">
   <section class="stage" id="stage">
     <canvas id="game" aria-label="合成大奶娃游戏区域"></canvas>
 
@@ -30,26 +87,11 @@
       <span class="revive-chip-ico" aria-hidden="true">🪙</span><span id="reviveCount">×0</span>
     </div>
 
-    <div id="powers" hidden>
-      <button type="button" id="magnetBtn" aria-label="超级磁铁" title="超级磁铁 (M) · 吸引全场同级角色">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 4v10a6 6 0 0 0 12 0V4" stroke-width="5"/>
-          <path d="M6 4v3m12-3v3" stroke="white" stroke-width="3"/>
-        </svg>
-        <span>磁铁</span>
-      </button>
-      <button type="button" id="rainBtn" aria-label="幸运雨" title="幸运雨 (J) · 连落四对相同角色">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 14a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.6 3.6 0 1 1 18 14Z" fill="currentColor"/>
-          <path d="m7 17-1 2m6-2-2 4m7-4-1 2" stroke-width="2.5" stroke-linecap="round"/>
-        </svg>
-        <span>幸运雨</span>
-      </button>
-      <button type="button" id="pickNext" hidden aria-haspopup="dialog" aria-label="选择下一个" title="选择下一个 (N)">
-        <span>下一个</span><img id="pickIcon" alt=""> ▾
-      </button>
+    <div id="hint">
+      <div class="guide"><img alt="" src="assets/fruits/01-grape.webp"><b>+</b><img alt="" src="assets/fruits/01-grape.webp"><b>→</b><img alt="" src="assets/fruits/02-cherry.webp"></div>
+      <strong>拖动瞄准，松手投放</strong>
+      <span>相同角色合成，赚取星币</span>
     </div>
-
     <div class="overlay" id="overlay">
       <div class="dialog">
 
@@ -58,7 +100,7 @@
           <div class="dialog-emoji">😵</div>
           <h2>还能再救一下</h2>
           <p class="dialog-score">本局得分 <strong id="reviveScore">0</strong></p>
-          <p class="revive-hint">清掉警戒线以上的水果，接着玩</p>
+          <p class="revive-hint">清掉警戒线以上的角色，接着玩</p>
           <div class="dialog-actions">
             <button class="btn" id="giveUpBtn" type="button">不了，结束吧</button>
             <button class="btn btn-revive" id="reviveBtn" type="button">🪙 用一枚复活币</button>
@@ -73,7 +115,8 @@
           <p class="dialog-score">本局得分 <strong id="finalScore">0</strong></p>
           <p class="dialog-best">最高分 <span id="finalBest">0</span></p>
 
-          <p class="shake-note">自由模式 · 本局不计入最高分和排行榜</p>
+          <p class="round-coins"><svg aria-hidden="true" class="symbol"><use href="#i-coin"/></svg>投放与合成 +<strong id="roundCoins">0</strong></p>
+          <p class="shake-note">技能局不参与排名</p>
           <div class="submit-box" id="submitBox">
             <p class="submit-msg" id="submitMsg">正在结算…</p>
             <p class="my-name">昵称：<strong id="myNameLabel">默认用户</strong>
@@ -87,75 +130,56 @@
             <button class="btn btn-primary" id="restartBtn" type="button">再来一局</button>
             <button class="btn btn-sponsor btn-wide" id="sponsorBtn" type="button">🌶️ 可以赏作者一包辣条嘛</button>
           </div>
-          <p class="dialog-hint">按 R 键也可重新开始</p>
+          <p class="dialog-hint">重新开始保留星币和升级</p>
         </div>
 
       </div>
     </div>
   </section>
 
-  <!-- ===== 侧边面板 ===== -->
-  <aside class="panel">
 
-    <header class="panel-head">
-      <h1>合成大奶娃</h1>
-      <p class="subtitle">相同的撞在一起，越合越大</p>
-    </header>
-
-    <div class="stats">
-      <button type="button" class="stat" id="scoreBtn">
-        <span class="stat-label" id="scoreLabel">分数</span>
-        <strong class="stat-value" id="score">0</strong>
-      </button>
-      <div class="stat">
-        <span class="stat-label">最高分</span>
-        <strong class="stat-value stat-best" id="best">0</strong>
-      </div>
+    <div id="powers" aria-label="技能栏">
+      <button type="button" id="shakeBtn" data-skill="shake" aria-keyshortcuts="S" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-shake"/></svg><span>摇一摇</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="swapBtn" data-skill="swap" aria-keyshortcuts="X" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-swap"/></svg><span>交换</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="magnetBtn" data-skill="magnet" aria-keyshortcuts="M" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-magnet"/></svg><span>磁铁</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="pickNext" data-skill="pick" aria-keyshortcuts="N" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-pick"/></svg><span>自选</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="rainBtn" data-skill="rain" aria-keyshortcuts="J" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-rain"/></svg><span>幸运雨</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="netBtn" data-skill="net" aria-keyshortcuts="B" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-net"/></svg><span>救援</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="autoRainBtn" data-skill="autoRain" aria-keyshortcuts="C" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-autoRain"/></svg><span>连续雨</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
+      <button type="button" id="godBtn" data-skill="godMode" aria-keyshortcuts="G" class="locked"><svg aria-hidden="true" class="symbol"><use href="#i-godMode"/></svg><span>无敌</span><i><svg aria-hidden="true" class="symbol"><use href="#i-lock"/></svg></i></button>
     </div>
-
-    <div id="modes" hidden>
-      <button id="godBtn" type="button" aria-pressed="false" aria-keyshortcuts="G" title="无敌模式 (G) · 不会越线失败，自动缩放">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3.5 5.5v6q0 6 8.5 10.5 8.5-4.5 8.5-10.5v-6Z"/><path d="m8 12 3 3 5-6"/></svg>
-        无敌模式
-      </button>
-      <button id="autoRainBtn" type="button" aria-pressed="false" aria-keyshortcuts="C" title="连续雨 (C) · 持续落下成对角色">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.6 3.6 0 1 1 18 13ZM7 17l-1 2m6-2-2 4m7-4-1 2"/></svg>
-        连续雨
-      </button>
     </div>
-
-    <button class="next-box" type="button" id="nextBtn" disabled aria-haspopup="dialog">
-      <span class="box-label">下一个</span>
-      <canvas id="next" width="160" height="160" aria-hidden="true"></canvas>
-    </button>
-
-    <div class="chain-box">
-      <span class="box-label">合成表</span>
-      <canvas id="chain" width="680" height="112" aria-label="合成顺序"></canvas>
-      <p class="chain-note">✨ 两个神奶蛙合成奶粉。两个奶粉碰撞，获得 <strong>500 分</strong> + <strong>一枚复活币</strong></p>
-    </div>
-
-    <div class="actions">
-      <button class="btn btn-wide" id="boardBtn" type="button">
-        <span class="ico">🏆</span><span class="lbl">排行榜</span>
-      </button>
-      <button class="btn" id="soundBtn" type="button" aria-pressed="true">
-        <span class="ico">🔊</span><span class="lbl">音效开</span>
-      </button>
-      <button class="btn btn-primary" id="resetBtn" type="button" title="重新开始">
-        <span class="ico">↻</span><span class="lbl">重开</span>
-      </button>
-    </div>
-
-    <p class="tips">
-      鼠标：移动瞄准、点击投放；触屏：拖动瞄准、松手投放。<br>
-      ← → 微调位置，空格投放，R 重开。<br>
-      每 <strong>2000 分</strong>攒一枚<strong>复活币</strong>，只在本局有效。
-    </p>
-
-  </aside>
-
-</main>
+    <aside class="shop-slot">
+      <section class="shop card" id="shop">
+        <header class="shop-head">
+          <h2><svg aria-hidden="true" class="symbol"><use href="#i-bag"/></svg>升级商店</h2>
+          <span class="shop-balance"><svg aria-hidden="true" class="symbol"><use href="#i-coin"/></svg><strong id="shopCoins">0</strong></span>
+          <button id="closeShop" aria-label="关闭商店"><svg aria-hidden="true" class="symbol"><use href="#i-close"/></svg></button>
+        </header>
+        <nav class="filters" aria-label="升级分类">
+          <button data-filter="all" aria-pressed="true">全部</button><button data-filter="income">收益</button>
+          <button data-filter="skills">技能</button><button data-filter="modes">自动</button>
+        </nav>
+        <div id="goods" tabindex="0" aria-label="可购买的升级"></div>
+        <div class="shop-foot"><div><span id="goal"></span><b id="remaining"></b></div><progress id="goalBar" max="100" value="0"></progress></div>
+      </section>
+    </aside>
+  </main>
+</div>
+<dialog id="shopDialog" aria-label="升级商店"></dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <header class="modal-head"><h2 id="helpTitle">怎么玩</h2><button class="icon-btn" id="helpClose" aria-label="关闭">✕</button></header>
+  <h3>投放与合成</h3>
+  <p>点击棋盘投放，或拖动瞄准后松手。同级角色相撞后升级。越线停留 1.5 秒即结束。每 2,000 分奖励一枚复活币。</p>
+  <h3>赚星币，升级工坊</h3>
+  <p>点奶娃、投放、合成都能赚星币。每次合成赚取的星币等于本次得分乘以加成。连击火花奖励最多叠加 5 层。工坊可累积 4 小时离线收益。</p>
+  <p>星币和升级保存在本浏览器，重开不会丢失。切换浏览器或清除站点数据会失去进度。</p>
+  <h3>使用技能</h3>
+  <p>点击锁定的技能可查看售价。购买后点击技能栏使用。救援网开启后，越线会自动清除顶部角色。无敌模式会随堆叠缩放棋盘。</p>
+  <p>使用技能的回合不上榜。普通局结束时昵称和分数会提交到共享排行榜。</p>
+  <p class="keys">S 摇一摇　X 交换　M 磁铁　N 自选<br>J 幸运雨　B 救援　C 连续雨　G 无敌<br>← → 瞄准　空格投放　R 重开</p>
+</dialog>
+<div id="toast" role="status" hidden></div>
 
 <dialog id="picker" aria-labelledby="pickerTitle">
   <header class="modal-head">
@@ -168,7 +192,7 @@
   </div>
   <div id="pieces"></div>
   <footer>
-    <p>只替换一颗，之后恢复随机。</p>
+    <p>升级自选角色可解锁更多等级。</p>
     <button type="button" id="pickRandom">随机</button>
   </footer>
 </dialog>
@@ -218,7 +242,9 @@
 <script src="assets/fruits/parts.js"></script>
 <!-- 极模糊占位图（内联 data URL，由 tools/make_blur.py 产出）：贴图没到位时先画它 -->
 <script src="assets/fruits/blur.js"></script>
+<script src="progress.js"></script>
 <script src="game.js"></script>
+<script src="shop.js"></script>
 <!-- 排行榜 -->
 <script src="leaderboard.min.js"></script>
 <!-- 赞助作者 -->

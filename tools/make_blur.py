@@ -31,8 +31,8 @@ QUALITY = 55        # 占位图不需要画质；实测 40~72 体积只差几百
 def main():
     src_js = open(os.path.join(ROOT, "v1", "game.js"), encoding="utf-8").read()
     files = re.findall(r"file:\s*'assets/fruits/([^']+)'", src_js)
-    if len(files) != 12:
-        print("从 game.js 里解析出 %d 个贴图，预期 12 个，退出" % len(files))
+    if len(files) != 11:
+        print("从 game.js 里解析出 %d 个贴图，预期 11 个，退出" % len(files))
         return
 
     sheet = Image.new("RGBA", (CELL * len(files), CELL), (0, 0, 0, 0))
